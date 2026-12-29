@@ -21,8 +21,8 @@ e-mail addresses, licence, brand, documents, agent skill. The other points were 
 1. **The install command** in `README.md` points at this repository, so nobody outside can use it before the switch.
    PyPI has no package `evocaslab-gate-integrity`, and there is no GitHub release, only tags. After the switch, run the
    command once without credentials.
-2. **The full check does not run on pull requests.** `ci.yml` and `pages.yml` are still in `.github/workflow-drafts/`;
-   only `dev-flow` and `release` are active. Move them at the switch.
+2. **The full check on pull requests**: done at the switch (2026-12-29). `ci.yml` and `pages.yml` moved from
+   `.github/workflow-drafts/` to `.github/workflows/`; the job `gate` is the required check.
 3. **A recipe needs a tool outsiders cannot get**: `q-ommascan` (`just/quality.just:26-29`), whose tool is not
    public. Say so in its comment, or publish the tool first.
 4. **Commands only the maintainer has**: `AGENTS.md` and `docs/dev-flow.md` name `hq` commands. `AGENTS.md` already
