@@ -1,5 +1,4 @@
-# Draft: GitHub runs workflows only from .github/workflows/. Move this file there once the repo is public (Pages needs
-# a public repo on the free plan). The site is https://docs.evocaslab.com/gate-integrity/ (the org site's custom domain).
+# The site is https://docs.evocaslab.com/gate-integrity/ (the org site's custom domain).
 # Repo settings, once: Pages source "GitHub Actions", and the `github-pages` environment limited to `main`.
 name: Pages
 

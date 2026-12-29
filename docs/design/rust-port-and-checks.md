@@ -101,7 +101,7 @@ The tree keeps the runner placement of a private repo until then. The commit tha
   must not name a self-hosted runner, and the readiness check's `self-hosted` line fails until this is done.
 - `release.yml`: the `if:` that skips the release in a private copy can stay or go.
 - `dev-flow.yml`: `--force` on the `just` install and its comment can go.
-- The drafts `ci.yml` and `pages.yml` move from `.github/workflow-drafts/` to `.github/workflows/`.
+- The drafts `ci.yml` and `pages.yml` move to `.github/workflows/` (done 2026-12-29).
 
 ## Order of work
 
