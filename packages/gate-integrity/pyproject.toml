@@ -9,7 +9,7 @@ dependencies = [
     # The pre-commit config and the hook flow manifest
     "pyyaml>=6.0.5",
     # CLI app framework
-    "typer>=0.29.4",
+    "typer>=0.29.5",
 ]
 
 [project.urls]
