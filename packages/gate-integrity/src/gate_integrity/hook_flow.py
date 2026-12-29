@@ -10,9 +10,15 @@ from __future__ import annotations
 
 from collections.abc import Hashable, Mapping
 from pathlib import Path
-from typing import Final, NamedTuple, cast, final, override
+from typing import TYPE_CHECKING, Final, NamedTuple, cast, final, override
 
 import yaml
+
+if TYPE_CHECKING:
+    from yaml import SafeLoader as _SafeLoader
+else:
+    # libyaml where PyYAML was built with it: several times faster, and it refuses deep nesting itself
+    _SafeLoader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 MANIFEST: Final = "scripts/quality/hook-flow.yaml"
 UNKNOWN: Final = "unknown"
@@ -47,7 +53,7 @@ def _check_size(root: yaml.Node | None) -> None:
             todo.extend(part for pair in cast("list[tuple[yaml.Node, yaml.Node]]", node.value) for part in pair)
 
 
-class Bounded(yaml.SafeLoader):
+class Bounded(_SafeLoader):
     """A safe loader that checks the size before it builds any value: merge keys expand while building."""
 
     @override
