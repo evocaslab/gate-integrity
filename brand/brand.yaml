@@ -1,0 +1,51 @@
+# Brand source of truth for gate-integrity. Checked with `brandforge check . --strict`; `brandforge build .`
+# writes generated/. Prose: ../docs/brand.md. The display name lives only here (`name`).
+schema: 1
+profile: cli
+languages:
+  - { code: en, label: EN, name: English }
+default_language: en
+name:
+  en: gate-integrity
+tagline:
+  en: "Green means the bar held."
+mission:
+  en: "Name every change that makes a repo's gate easier to pass, until a commit records why."
+vision:
+  en: "No gate is weakened without someone saying so in the project's history."
+roles:
+  paper: { light: "#FFFFFF", dark: "#17111A", meaning: { en: Page background } }
+  ink: { light: "#211726", dark: "#F1E9F3", meaning: { en: Body text and the gate posts } }
+  muted: { light: "#5C5062", dark: "#BFB2C4", meaning: { en: Secondary text } }
+  primary: { light: "#7B2D7E", dark: "#E6A0E8", meaning: { en: "The one accent: links, the mark's bar and wedge" } }
+  on-primary: { light: "#FFFFFF", dark: "#17111A", meaning: { en: Text on the accent } }
+  focus: { light: "#211726", dark: "#F1E9F3", meaning: { en: Keyboard focus ring } }
+pairs:
+  - { fg: ink, bg: paper, kind: text, level: aaa, use: Body text }
+  - { fg: muted, bg: paper, kind: text, level: aa, use: Secondary text }
+  - { fg: primary, bg: paper, kind: text, level: aa, use: Links }
+  - { fg: on-primary, bg: primary, kind: text, level: aa, use: Label on the accent }
+  - { fg: focus, bg: paper, kind: ui, level: aa, use: Focus ring }
+fonts:
+  display:
+    family: Inter
+    fallback: [system-ui, Segoe UI, Roboto, Noto Sans, DejaVu Sans, sans-serif]
+    license: OFL-1.1
+    license_file: fonts/OFL-Inter.txt
+    files:
+      - {path: fonts/Inter-latin-700.woff2, weight: 700, style: normal, unicode_range: "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD"}
+    note: The wordmark in the banner and social cards.
+  mono:
+    family: JetBrains Mono
+    fallback: [ui-monospace, SFMono-Regular, Menlo, Consolas, monospace]
+    license: OFL-1.1
+    note: Command samples.
+assets:
+  - { id: mark, form: mark, path: masters/mark.svg, label: { en: Mark } }
+  - { id: small-mark, form: small-mark, path: masters/small-mark.svg, label: { en: Small mark (16 to 24 px) } }
+legal:
+  owner: EvoCASLab
+  artwork_license: LicenseRef-All-Rights-Reserved
+  license_file: legal/all-rights-reserved.txt
+  trademark:
+    en: "gate-integrity and the gate-integrity mark are trademarks of EvoCASLab. A fork uses another name and mark."

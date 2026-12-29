@@ -1,0 +1,27 @@
+# What Python and uv produce
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Caches and reports of the checks
+.pytest_cache/
+.ruff_cache/
+.coverage*
+.quality/
+
+# Never commit environment files
+.env*
+
+# Local worktrees and personal agent settings
+.worktrees/
+.claude/worktrees/
+.claude/settings.local.json
+
+# Editors and operating systems
+.idea/
+.vscode/
+*.swp
+.DS_Store

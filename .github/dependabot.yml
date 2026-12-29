@@ -1,0 +1,35 @@
+# Version updates wait 7 days after a release, like `exclude-newer = "7 days"` in pyproject.toml: a bot value
+# shorter than the lock's opens PRs `uv lock` cannot resolve. Security updates bypass the cooldown.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+  - package-ecosystem: pre-commit
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+      # Our own packages skip the cooldown: a release is adopted the same day.
+      exclude:
+        - "https://github.com/evocaslab/pre-commit-just"
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+      security:
+        applies-to: security-updates
+        patterns: ["*"]

@@ -1,0 +1,7 @@
+All rights reserved.
+
+Copyright (c) 2026 EvoCASLab.
+
+The artwork in this kit (logos, marks, icons and the files generated from them) is owned by EvoCASLab. No licence to
+copy, modify or redistribute it is granted unless the owner says so in writing. You may show the unmodified logo to
+refer to the gate-integrity project.

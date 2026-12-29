@@ -1,0 +1,20 @@
+version = 1
+
+# The last matching table wins, so the narrow ones come after the catch-all.
+[[annotations]]
+path = "**"
+SPDX-FileCopyrightText = "2026 EvoCASLab"
+SPDX-License-Identifier = "MIT OR Apache-2.0"
+
+# Name and logo: see TRADEMARKS.md.
+[[annotations]]
+path = ["brand/generated/**", "brand/masters/mark.svg", "brand/masters/small-mark.svg"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "EvoCASLab"
+SPDX-License-Identifier = "LicenseRef-All-Rights-Reserved"
+
+# The Inter font.
+[[annotations]]
+path = "brand/fonts/**"
+SPDX-FileCopyrightText = "The Inter Project Authors"
+SPDX-License-Identifier = "OFL-1.1"

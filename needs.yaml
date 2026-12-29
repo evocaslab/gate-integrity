@@ -1,0 +1,18 @@
+# needs.yaml: what this repo needs, by context.
+# contexts: run | develop | test | ci | release.  level: required | optional.  Never a secret value.
+# A command-line tool: no display, no service. ci: the workflow `dev-flow` (the flow check only).
+version: 1
+needs:
+  - {kind: tool, name: git, contexts: [develop, ci, release], level: required, why: version control and worktrees,
+     check: command, fix: install git}
+  - {kind: tool, name: uv, pinned_by: "pyproject.toml#tool.uv.required-version", contexts: [develop, test, ci],
+     level: required, why: "runs the Python tools and the hooks", check: command,
+     fix: "install uv: https://docs.astral.sh/uv/getting-started/installation/"}
+  - {kind: tool, name: python, pinned_by: .python-version, contexts: [develop, test], level: required,
+     why: the interpreter uv installs for the package, check: command, fix: installed by uv sync}
+  - {kind: tool, name: just, min: "1.40", contexts: [develop, test, ci, release], level: required,
+     why: every command is a recipe, check: command, fix: "uv tool install rust-just"}
+  - {kind: tool, name: node, contexts: [develop], level: optional, fallback: skip the markdownlint hook locally,
+     why: the markdownlint hook runs on Node, check: command, fix: install Node}
+  - {kind: network, hosts: [pypi.org, files.pythonhosted.org, github.com], contexts: [develop, test, release],
+     level: required, why: uv sync and the hook repos are fetched on first use; later runs work offline, check: none}

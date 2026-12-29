@@ -1,0 +1,11 @@
+# The path of a change from commit to release, checked by the `dev-flow` hook.
+
+kind = "tool" # released by a vX.Y.Z tag (`just release-tag <version>`); installed from it with `uv tool install`
+tool = "0.5.0" # the checker (`tierline check`)
+
+[tiers]
+T0 = "prek"
+T1 = "just q-check"
+T2 = "just repos-ship evocaslab/gate-integrity <branch>"
+T3 = ".github/workflows/dev-flow.yml"
+T4 = "none"

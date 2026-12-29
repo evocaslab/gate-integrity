@@ -1,0 +1,6 @@
+id: rel
+kind: component
+name: "Release tag"
+tags: [tier, final]
+lane: Release
+description: "just release-tag <version>: version check and the gate on a clean main, then a local vX.Y.Z tag. Pushing it starts the workflow release: tag check, the gate, the build and a GitHub release, in a public repo only (a private copy skips it)."

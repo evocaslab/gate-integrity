@@ -1,0 +1,4 @@
+# Backup manifest: this repo keeps no state. A database or data directory would be listed here.
+version: 1
+stateless: true
+reason: "a command-line check; it only reads the repo it runs in"

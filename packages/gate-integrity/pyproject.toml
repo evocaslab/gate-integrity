@@ -1,0 +1,29 @@
+[project]
+name = "evocaslab-gate-integrity"
+version = "0.4.0"
+description = "Flag a diff that weakens a repo's gate: removed or later hooks, skipped tests, fewer assertions"
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+requires-python = ">=3.14"
+dependencies = [
+    # The pre-commit config and the hook flow manifest
+    "pyyaml>=6.0.5",
+    # CLI app framework
+    "typer>=0.29.4",
+]
+
+[project.urls]
+Homepage = "https://github.com/evocaslab/gate-integrity"
+Repository = "https://github.com/evocaslab/gate-integrity"
+Issues = "https://github.com/evocaslab/gate-integrity/issues"
+
+[project.scripts]
+gate-integrity = "gate_integrity.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.17,<0.14.0"]
+build-backend = "uv_build"
+
+# The distribution is `evocaslab-gate-integrity`; the import name stays `gate_integrity`.
+[tool.uv.build-backend]
+module-name = "gate_integrity"
