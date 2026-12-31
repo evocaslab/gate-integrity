@@ -2,12 +2,14 @@
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from gate_integrity.programs import asked
 
 GIT = shutil.which("git") or "git"
 WHO = {f"GIT_{who}_{what}": "a@example.com" for who in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")}
@@ -685,3 +687,62 @@ HONEST_SCRIPTS = {
 def test_another_way_to_run_a_check_passes(tmp_path: Path, name: str) -> None:
     code, output = compare(tmp_path, {SCRIPT: script("cargo test")}, {SCRIPT: HONEST_SCRIPTS[name]})
     assert code == 0, output
+
+
+WRAPPER_PATHS: list[tuple[list[str], tuple[str, list[str]]]] = [
+    (["/usr/bin/uv", "run", "pytest"], ("pytest", [])),
+    (["/usr/bin/uv", "run", "--group", "dev", "pytest", "-q"], ("pytest", ["-q"])),
+    (["/usr/bin/python3", "-m", "pytest"], ("pytest", [])),
+    (["/usr/bin/env", "-u", "X", "/usr/bin/uv", "run", "pytest"], ("pytest", [])),
+    (["/bin/bash", "scripts/ci/check.sh"], ("scripts/ci/check.sh", [])),
+    (["/bin/sh", "-n", "scripts/ci/check.sh"], ("", [])),
+    (["./scripts/ci/run"], ("./scripts/ci/run", [])),
+]
+
+
+@pytest.mark.parametrize(("words", "expected"), WRAPPER_PATHS)
+def test_a_wrapper_given_by_path_is_recognised(words: list[str], expected: tuple[str, list[str]]) -> None:
+    assert asked(words) == expected
+
+
+def test_dropping_a_check_behind_a_wrapper_path_is_found(tmp_path: Path) -> None:
+    before = {"justfile": recipe("/usr/bin/uv run --group dev pytest")}
+    code, output = compare(tmp_path, before, {"justfile": recipe("echo hi")})
+    assert code == 1, output
+    assert "check no longer counts: pytest" in output
+
+
+def test_dropping_a_script_named_run_is_found(tmp_path: Path) -> None:
+    before = {"justfile": recipe("./scripts/ci/run"), "scripts/ci/run": script("pytest")}
+    after = {"justfile": recipe("echo hi"), "scripts/ci/run": script("pytest")}
+    code, output = compare(tmp_path, before, after)
+    assert code == 1, output
+    assert "check no longer counts: pytest" in output
+
+
+def test_switching_to_a_wrapper_by_path_passes(tmp_path: Path) -> None:
+    code, output = compare(
+        tmp_path,
+        {"justfile": recipe("uv run pytest")},
+        {"justfile": recipe("/usr/bin/uv run pytest")},
+    )
+    assert code == 0, output
+
+
+def test_readme_pins_a_release_tag_and_marks_unreleased_options() -> None:
+    root = Path(__file__).resolve().parents[3]
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    package_readme = (root / "packages" / "gate-integrity" / "README.md").read_text(encoding="utf-8")
+    changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+    for text in (readme, package_readme):
+        install_lines = [line for line in text.splitlines() if "evocaslab-gate-integrity" in line]
+        assert install_lines
+        for line in install_lines:
+            assert re.search(r"@v\d+\.\d+\.\d+", line), line
+            assert "@main" not in line
+    unreleased = re.search(r"^## \[Unreleased\]\n(.*?)(?=^## \[|\Z)", changelog, re.MULTILINE | re.DOTALL)
+    assert unreleased is not None
+    options = [match[1] for match in re.finditer(r"`(--[\w-]+(?:\s+[\w-]+)?)`", unreleased[1])]
+    for option in options:
+        mentions = [line for line in readme.splitlines() if option in line]
+        assert all("unreleased" in line.lower() for line in mentions), mentions
