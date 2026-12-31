@@ -35,4 +35,6 @@ same.
 ## What it does not see
 
 A weaker assertion that keeps the count, a changed fixture or expected value, a linter's own configuration, a hook's
-new `rev` or script, a workflow's changed steps, a deleted test file, and files git does not track yet. Review those yourself; a pass is not proof.
+new `rev` or dependency version, the script behind a local hook, a check's changed arguments or matrix, an unknown check
+program, a deleted test file with no recognised assertions or test cases, and files git does not track yet (except gate
+configs). Review those yourself; a pass is not proof.
