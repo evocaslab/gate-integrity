@@ -7,6 +7,7 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and vers
 
 ### Added
 
+- `WHY.md` compares the command with other tools and says when to pick one instead.
 - `--format check-result` prints `check-result/1` records; a run that cannot check prints one `error` record and exits 2.
 
 ### Changed
