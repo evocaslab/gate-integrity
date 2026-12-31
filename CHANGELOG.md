@@ -7,6 +7,8 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and vers
 
 ### Added
 
+- `learn/a-test-that-went-quiet.md`: a short lesson showing a skipped test `gate-integrity` catches and a looser
+  `pytest.approx` assertion left to review.
 - `WHY.md` compares the command with other tools and says when to pick one instead.
 - `--format check-result` prints `check-result/1` records; a run that cannot check prints one `error` record and exits 2.
 
