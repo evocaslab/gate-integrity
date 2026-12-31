@@ -5,6 +5,10 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and vers
 
 ## [Unreleased]
 
+### Added
+
+- `--format check-result` prints `check-result/1` records; a run that cannot check prints one `error` record and exits 2.
+
 ### Changed
 
 - Faster on large changes: YAML is read through libyaml where PyYAML has it (about a quarter off a 2767 commit range).

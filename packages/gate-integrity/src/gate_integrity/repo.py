@@ -181,7 +181,8 @@ def committed(ref: str) -> State:
     return State(tracked, names, read)
 
 
-def _root() -> Path:
+def root_folder() -> Path:
+    """Return the top folder of the checked repo."""
     return Path(_output("rev-parse", "--show-toplevel").removesuffix("\n"))
 
 
@@ -209,7 +210,7 @@ def ignored(rules: Mapping[str, str], paths: Sequence[str]) -> frozenset[str]:
 
 def read_as_other_text(base: str) -> dict[str, list[str]]:
     """Return {attribute=value: files on disk} where git reads other text than the file holds, and did not in `base`."""
-    root = str(_root())
+    root = str(root_folder())
     names = _encode(_paths(_output("-C", root, "ls-files", "-z")))
 
     def values(*source: str) -> set[tuple[str, str]]:
@@ -229,7 +230,7 @@ def read_as_other_text(base: str) -> dict[str, list[str]]:
 
 def working_tree() -> State:
     """Return the state of the files on disk; names include files git does not track yet."""
-    root = _root()
+    root = root_folder()
     tracked = _paths(_output("-C", str(root), "ls-files", "-z"))
     others = _paths(_output("-C", str(root), "ls-files", "-z", "--others", "--exclude-standard"))
 

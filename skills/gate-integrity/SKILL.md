@@ -22,6 +22,8 @@ a reason is recorded. Exit 1: findings without a reason.
 Exit 2: a wrong argument, a base that is not a ref of the repo, no `origin/main` to compare with, or
 the command itself failed (then there is no JSON). A `cannot tell` finding names what it does not follow (shell around a
 check, another shell of a workflow step, a folder put before `PATH`): read that line.
+`--format check-result` prints `check-result/1` records instead, for a tool that scores results; the exit code is the
+same.
 
 ## When it fails
 

@@ -49,7 +49,7 @@ flowchart TB
   about the CLI.
 - `.../hooks.py`: compares two gate configs; `.../patterns.py` matches their patterns in a child process.
 - `.../repo.py`: every git call; `.../finding.py`: one finding and its output line.
-- `.../cli.py`: arguments, output, exit code.
+- `.../cli.py`: arguments, output, exit code; `.../records.py`: the `check-result/1` records.
 - `.../hook_flow.py`: reads the hook flow manifest.
 
 ## Invariants
