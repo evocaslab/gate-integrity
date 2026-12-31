@@ -16,6 +16,11 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and vers
 
 - Faster on large changes: YAML is read through libyaml where PyYAML has it (about a quarter off a 2767 commit range).
 
+### Fixed
+
+- Checks started through a wrapper given by path (such as `/usr/bin/uv run pytest` or `/usr/bin/python3 -m pytest`) are
+  now recognised.
+
 ## [0.4.0] - 2026-12-29
 
 ### Breaking

@@ -46,12 +46,13 @@ CHECK_NAME: Final = re.compile(
     re.IGNORECASE,
 )
 SHELLS: Final = frozenset({"sh", "bash", "dash", "zsh", "ksh"})
-# Words before the program that change nothing about what it checks.
-WRAPPERS: Final = SHELLS | frozenset(
-    """time exec command nice ionice timeout sudo uv uvx npx pnpx bunx run -- xvfb-run python python3 poetry pdm hatch
-    dlx
-    tool hq env""".split()  # noqa: SIM905 - a long list
+# Programs before the check that change nothing about what it checks.
+_WRAPPER_PROGRAMS: Final = frozenset(
+    """time exec command nice ionice timeout sudo uv uvx npx pnpx bunx xvfb-run python python3 poetry pdm hatch hq
+    env""".split()  # noqa: SIM905 - a long list
 )
+# Words before the program that change nothing about what it checks.
+WRAPPERS: Final = SHELLS | _WRAPPER_PROGRAMS | frozenset({"run", "dlx", "tool", "--"})
 # Arguments that leave nothing checked, for any program and for one.
 IDLE: Final = frozenset(
     {"--no-run", "--help", "--version", "--exit-zero", "--collect-only", "--co", "--dry-run", "--passWithNoTests"}
@@ -146,7 +147,7 @@ def asked(words: Sequence[str]) -> tuple[str, list[str]]:
         if word.startswith("-"):
             value = word in WRAPPER_VALUED.get(wrapper, frozenset())
             continue
-        if word in WRAPPERS or program in SHELLS or PLAIN_VALUE.fullmatch(word):
+        if word in WRAPPERS or program in _WRAPPER_PROGRAMS or program in SHELLS or PLAIN_VALUE.fullmatch(word):
             wrapper = program if program in WRAPPER_VALUED else wrapper
             continue
         idle = not IDLE.isdisjoint(left) or (skips and program in {"prek", "pre-commit"})
