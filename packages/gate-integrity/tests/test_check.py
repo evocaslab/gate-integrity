@@ -806,6 +806,73 @@ def test_json_output_names_each_finding_and_keeps_the_exit_code(tmp_path: Path) 
     assert report["findings"] == [{"path": CONFIG, "kind": "hook removed", "line": "unit-tests"}]
 
 
+def records(done: subprocess.CompletedProcess[str]) -> list[dict[str, object]]:
+    """Read the `check-result/1` records of a run."""
+    return [cast("dict[str, object]", json.loads(line)) for line in done.stdout.splitlines()]
+
+
+def test_check_result_records_of_a_finding_a_recorded_reason_and_a_clean_run(tmp_path: Path) -> None:
+    _ = git(tmp_path, "init", "-q", "-b", "main")
+    save(tmp_path, CONFIG, config(LINT, UNIT), "base")
+    base = git(tmp_path, "rev-parse", "HEAD")
+    args = (base, "--head", "HEAD", "--format", "check-result")
+    clean = run(tmp_path, *args)
+    assert clean.returncode == 0, clean.stdout + clean.stderr
+    [passed] = records(clean)
+    shared = {
+        "subject": tmp_path.name,
+        "check": "gate-integrity",
+        "weight": 70,
+        "confidence": 80,
+        "checker": f"gate-integrity {__version__}",
+    }
+    assert passed == shared | {"outcome": "pass", "evidence": f"no weakened gate in {base}..HEAD"}
+    save(tmp_path, CONFIG, config(LINT), "drop the tests")
+    refused = run(tmp_path, *args)
+    assert refused.returncode == 1, refused.stdout + refused.stderr
+    assert "Gate-change: <reason>" in refused.stderr
+    found = shared | {"part": {"kind": "file", "id": CONFIG}}
+    assert records(refused) == [found | {"outcome": "fail", "evidence": "hook removed: unit-tests"}]
+    _ = git(tmp_path, "commit", "-q", "--allow-empty", "-m", "why\n\nGate-change: moved to the nightly run")
+    covered = run(tmp_path, *args)
+    assert covered.returncode == 0, covered.stdout + covered.stderr
+    evidence = "hook removed: unit-tests (reason recorded by a Gate-change: line)"
+    assert records(covered) == [found | {"outcome": "warn", "evidence": evidence}]
+
+
+def test_a_change_that_cannot_be_followed_is_an_unknown_record(tmp_path: Path) -> None:
+    _ = git(tmp_path, "init", "-q", "-b", "main")
+    save(tmp_path, "justfile", "test:\n    cargo test\n", "base")
+    base = git(tmp_path, "rev-parse", "HEAD")
+    save(tmp_path, "justfile", "test:\n    #!/bin/sh\n    if [ -n x ]; then cargo test; fi\n", "a condition")
+    done = run(tmp_path, base, "--head", "HEAD", "--format", "check-result")
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "unknown" in [record["outcome"] for record in records(done)]
+    assert all(str(r["evidence"]).startswith("cannot tell: ") for r in records(done) if r["outcome"] == "unknown")
+
+
+@pytest.mark.parametrize(
+    ("in_repo", "args"),
+    [
+        (False, ()),
+        (True, ("no-such-ref",)),
+        (True, ("--json",)),
+        (True, ()),  # no origin/main to compare with
+    ],
+)
+def test_a_run_that_cannot_check_prints_one_error_record(
+    tmp_path: Path, *, in_repo: bool, args: tuple[str, ...]
+) -> None:
+    if in_repo:
+        _ = start(tmp_path)
+    done = run(tmp_path, *args, "--format", "check-result", GIT_CEILING_DIRECTORIES=str(tmp_path.parent))
+    assert done.returncode == 2, done.stdout + done.stderr
+    [record] = records(done)
+    assert (record["outcome"], record["subject"], record["check"]) == ("error", tmp_path.name, "gate-integrity")
+    assert record["evidence"]
+    assert done.stderr
+
+
 SKIPPED = "import pytest\n@pytest.mark.skip\ndef test_a():\n    f()\n"
 
 
