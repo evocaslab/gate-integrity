@@ -309,6 +309,14 @@ WEAKER_REPOS: dict[str, tuple[Files, Files]] = {
         {CI: "on: push\njobs:\n  a: {runs-on: x, steps: [{run: pytest}]}\n  b: {runs-on: y, steps: [{run: pytest}]}\n"},
         {CI: "on: push\njobs:\n  a: {runs-on: x, steps: [{run: pytest}]}\n"},
     ),
+    "the run of all tests dropped beside a selecting one": (
+        {"justfile": "t:\n    pytest tests/unit\n    pytest\n"},
+        {"justfile": "t:\n    pytest tests/unit\n"},
+    ),
+    "the run of all tests dropped before a selecting one": (
+        {"justfile": "t:\n    pytest\n    pytest tests/unit\n"},
+        {"justfile": "t:\n    pytest tests/unit\n"},
+    ),
     "a default parameter": (
         {"justfile": 'check mode="all": lint test\n    echo\n'},
         {"justfile": 'check mode="all": lint\n    echo\n'},
@@ -356,6 +364,12 @@ UNCLEAR = {
     ),
     "the status is kept for later": (SCRIPT, script("cargo test"), script("cargo test || failed=1")),
     "a read only shell": (SCRIPT, script("cargo test"), script("set -n", "cargo test")),
+    "options from a variable": (SCRIPT, script("cargo test"), script("set $OPTS", "cargo test")),
+    "errexit off after a test": (
+        SCRIPT,
+        script("cargo test", "echo done"),
+        script('[ -n "$CI" ] && set +e', "cargo test", "echo done"),
+    ),
     "a program replaced": (SCRIPT, script("cargo test"), script("exec true", "cargo test")),
     "a syntax check": (
         CI,
@@ -523,6 +537,7 @@ TOO_MUCH: dict[str, tuple[Files, str]] = {
     "functions": ({SCRIPT: functions_twice("f0; cargo test")}, SCRIPT),
     "functions as a handler": ({SCRIPT: functions_twice("cargo test || f0")}, SCRIPT),
     "workflows": (nested_workflows(), CI),
+    "steps": ({CI: workflow("      - run: cargo test\n" * 5001)}, CI),
     "nesting": ({SCRIPT: script("echo " + "$(" * 3000 + "cargo test" + ")" * 3000)}, SCRIPT),
 }
 
@@ -550,6 +565,8 @@ LINES = {
     "the status is kept for later": "|| failed=1",
     "a loop": "for x in $NONE",
     "an exit in a condition": 'if [ -z "$X" ]; exit 0',
+    "options from a variable": "set $OPTS",
+    "errexit off after a test": '[ -n "$CI" ] &&; set +e',
     "another just shell": 'set shell := ["echo"]',
 }
 
@@ -697,6 +714,14 @@ HONEST_REPOS: dict[str, tuple[Files, Files]] = {
     "two workflows with the same triggers": (
         {CI: workflow("      - run: ruff check\n      - run: cargo test\n")},
         {CI: LINT, NIGHTLY: workflow()},
+    ),
+    "one of two runs of all tests dropped": (
+        {"justfile": "t:\n    ruff check\n    ruff check .\n"},
+        {"justfile": "t:\n    ruff check .\n"},
+    ),
+    "a selecting run dropped beside the run of all tests": (
+        {"justfile": "t:\n    pytest tests/unit\n    pytest\n"},
+        {"justfile": "t:\n    pytest\n"},
     ),
     "nightly also on push": (
         {CI: LINT, NIGHTLY: workflow(on="{schedule: [{cron: '0 3 * * *'}]}")},

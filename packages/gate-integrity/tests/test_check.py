@@ -633,6 +633,7 @@ def bomb(value: str) -> str:
         bomb("{a: 1}") + "y: {<<: *x9}\n" + config("id: lint"),
         "x: &x [*x]\n" + config("id: lint"),
         "x: " + "[" * 5000 + "]" * 5000 + "\n" + config("id: lint"),
+        "x: 2027-13-45\n" + config("id: lint"),  # a date that does not exist
     ],
 )
 def test_a_config_that_grows_without_end_is_unreadable(text: str) -> None:
