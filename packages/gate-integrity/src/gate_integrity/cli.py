@@ -132,7 +132,7 @@ def run(  # noqa: PLR0913 - typer: one parameter per command-line option
         typer.echo(printable(str(error)), err=True)
         raise typer.Exit(2) from error
     if as_json:
-        rows = [{key: encodable(value) for key, value in asdict(f).items()} for f in verdict.findings]
+        rows = [asdict(Finding(encodable(f.path), f.kind, encodable(f.line))) for f in verdict.findings]
         report = {"base": verdict.ref, "head": head, "findings": rows, "reason_recorded": verdict.recorded}
         typer.echo(json.dumps(report))
     elif as_records:
