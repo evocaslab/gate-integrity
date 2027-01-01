@@ -116,6 +116,26 @@ def _targets(tool: str, rest: Sequence[str]) -> list[str]:
     return [] if tool == "npm" and found[:1] == ["ci"] else found  # `npm ci` is an install
 
 
+def _shell_noexec(options: Sequence[str]) -> bool:
+    """Say whether a shell's own options enable syntax-check mode (`-n` or `-o noexec`)."""
+    index = 0
+    while index < len(options):
+        option = options[index]
+        if option == "--" or not option.startswith("-"):
+            return False
+        if re.fullmatch(r"-[a-zA-Z]*n[a-zA-Z]*", option):
+            return True
+        if re.fullmatch(r"-[a-zA-Z]*c[a-zA-Z]*", option):
+            return False
+        if re.fullmatch(r"-[a-zA-Z]*o", option):
+            if index + 1 < len(options) and options[index + 1] == "noexec":
+                return True
+            index += 2
+            continue
+        index += 1
+    return False
+
+
 def asked(words: Sequence[str]) -> tuple[str, list[str]]:
     """Return what a simple command runs: a program and its arguments, without what is around it.
 
@@ -134,7 +154,7 @@ def asked(words: Sequence[str]) -> tuple[str, list[str]]:
             skips = skips or (assigned[1] in SKIP_NAMES and bool(assigned[2]))
             continue
         program = PurePosixPath(word).name
-        if program in SHELLS and any(re.fullmatch(r"-[a-z]*n[a-z]*", option) for option in left[:1]):
+        if program in SHELLS and _shell_noexec(left):
             return "", []  # it only reads the script
         if program in {"npm", "pnpm", "yarn", "bun"} and left[:1] in (["exec"], ["x"], ["dlx"]):
             left = left[1:]

@@ -20,6 +20,11 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and vers
 
 - Checks started through a wrapper given by path (such as `/usr/bin/uv run pytest` or `/usr/bin/python3 -m pytest`) are
   now recognised.
+- Two-line `except` and `__eq__` headers ending in a comment are now checked for swallowed failures and always-equal
+  overrides.
+- `bash -e -n script.sh` (and `-o noexec`) is now recognised as a syntax check that does not run the script.
+- Nested commands in `bash -ce '...'` and `bash -o pipefail -c '...'` are now read.
+- `trap -- 'exit 0' EXIT` is now recognised as a trap that may hide a failure.
 
 ## [0.4.0] - 2026-12-29
 

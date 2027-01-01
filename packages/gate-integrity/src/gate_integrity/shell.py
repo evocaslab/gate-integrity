@@ -579,6 +579,8 @@ class _Reader:
 
     def _may_leave(self, trapped: Sequence[str]) -> bool:
         """Say whether the handler of a `trap` may end the script with a status of its own."""
+        if trapped[:1] == ["--"]:
+            trapped = trapped[1:]
         words = _unquoted(trapped[0]) if trapped else ""
         return LEAVES.search(words) is not None or not self.functions.keys().isdisjoint(re.findall(r"[\w-]+", words))
 
@@ -620,15 +622,21 @@ class _Reader:
         names = [PurePosixPath(word).name for word in words]
         start = next((number for number, name in enumerate(names) if name not in WRAPPERS or name in SHELLS), None)
         if start is not None and names[start] in SHELLS:
-            for number, option in enumerate(words[start + 1 :], start + 1):
-                if not option.startswith("-"):
+            number = start + 1
+            while number < len(words):
+                option = words[number]
+                if option == "--" or not option.startswith(("-", "+")):
                     break
-                if re.fullmatch(r"-[a-z]*c", option) and number + 1 < len(words):
+                if re.fullmatch(r"-[a-zA-Z]*c[a-zA-Z]*", option) and number + 1 < len(words):
                     shell = Shell()
                     shell.configure(words[start + 1 : number + 1])
                     nested = read(words[number + 1], shell)
                     self.steps += [Step(step.words, step.conditions | conditions) for step in nested]
                     return
+                if re.fullmatch(r"[-+][a-zA-Z]*o", option):
+                    number += 2
+                    continue
+                number += 1
         self.steps.append(Step(tuple(words), conditions))
 
 
