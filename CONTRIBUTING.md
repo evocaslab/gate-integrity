@@ -11,7 +11,20 @@ also needs Node.js.
 ```bash
 just setup-all    # uv environment and git hooks
 just q-check      # the full gate: it must pass before a change is merged
+just q-integrity   # this repo checks itself
 ```
+
+## Develop
+
+How it is built: [ARCHITECTURE.md](ARCHITECTURE.md); what
+it is for: [user stories](docs/user-stories.md); why it is shaped so: [decisions](docs/decisions/).
+
+The name, mark and banner come from `brand/brand.yaml` ([brand book](docs/brand.md)); after editing it run
+`brandforge build .` and `brandforge check . --strict`, and never edit `brand/generated/` by hand.
+
+Release: bump the version in `packages/gate-integrity/pyproject.toml`, then
+`just release-tag <version>` on a clean `main`. It checks the version, runs the gate and creates the tag locally; pushing
+it is the maintainer's step.
 
 ## Changes
 

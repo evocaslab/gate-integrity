@@ -744,5 +744,6 @@ def test_readme_pins_a_release_tag_and_marks_unreleased_options() -> None:
     assert unreleased is not None
     options = [match[1] for match in re.finditer(r"`(--[\w-]+(?:\s+[\w-]+)?)`", unreleased[1])]
     for option in options:
-        mentions = [line for line in readme.splitlines() if option in line]
+        usage = (root / "docs" / "usage.md").read_text(encoding="utf-8")
+        mentions = [line for line in (readme + usage).splitlines() if option in line]
         assert all("unreleased" in line.lower() for line in mentions), mentions

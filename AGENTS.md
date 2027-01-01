@@ -7,8 +7,9 @@
 - Change repo files with the Edit and Write tools, never `cat >`, `sed -i` or a heredoc through a shell.
 - Keep `ARCHITECTURE.md` current: a change that adds or removes a container, store or external system updates it and
   its "Reviewed against the code on" date in the same commit.
-- Update `README.md` in the same commit as any change to a command, recipe, config key or check.
-- A new need of the repo (tool, service, network) goes into `needs.yaml`; `needs render` updates the README table.
+- Update `README.md` or its page (`docs/usage.md`, `docs/findings.md`, `CONTRIBUTING.md`) in the same commit as any
+  change to a command, recipe, config key or check.
+- A new need of the repo (tool, service, network) goes into `needs.yaml`; `needs render` updates `docs/needs.md`.
 - Python checks run in their strictest mode: fix, don't silence. A test is never skipped or weakened to get green.
 
 ## Layout

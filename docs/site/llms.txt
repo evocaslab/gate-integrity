@@ -2,5 +2,6 @@
 
 > Flag a diff that weakens a repo's gate: removed or later hooks, skipped tests, fewer assertions.
 
-- [README](https://github.com/evocaslab/gate-integrity#readme): install, use, what it finds
+- [README](https://github.com/evocaslab/gate-integrity#readme): install, use, the commonest findings
+- [What it finds](https://github.com/evocaslab/gate-integrity/blob/main/docs/findings.md): every rule, what is left to review
 - [Agent skill](https://github.com/evocaslab/gate-integrity/blob/main/skills/gate-integrity/SKILL.md): how an agent runs it

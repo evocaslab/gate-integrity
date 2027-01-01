@@ -2,7 +2,7 @@
 
 The gate configs of the root and of subfolders with the hook flow manifest (`hooks.py`); the `offline` setting of
 `dev-flow.toml`; removed workflows and renamed tests; and text patterns in the diff.
-`runs.py` compares what the gate files run. The README lists the rules and what is left to review.
+`runs.py` compares what the gate files run. `docs/findings.md` lists the rules and what is left to review.
 """
 
 from __future__ import annotations

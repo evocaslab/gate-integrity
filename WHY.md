@@ -13,6 +13,15 @@ for one thing, a `Gate-change: <reason>` line in a commit message, so the choice
 
 Where it is going: [the design of the Rust port and the next checks](docs/design/rust-port-and-checks.md).
 
+## In plain words
+
+Think of automated software checks like a home inspection before a sale: the point is to catch real problems, not to
+pass by taking the batteries out of the smoke detector. `gate-integrity` watches a project's checks and tests and
+flags any edit that makes them easier to pass—such as deleting a check, skipping a test, or removing things a test
+verifies. If someone genuinely needs to remove or relax a check, the change is blocked until they write down a clear
+reason in the project's change history so everyone can see what changed and why. That way, a passing ("green") result
+always means the work actually met the bar, rather than that the bar was quietly lowered.
+
 ## When not to use it
 
 - You want static test auditing and diff-scoped mutation testing for TypeScript, JavaScript, Python, or Rust, with

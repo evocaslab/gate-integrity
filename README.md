@@ -12,161 +12,62 @@
 Flag a diff that weakens a repo's gate: removed or later hooks, skipped tests, fewer assertions.
 
 A change can turn a gate green by weakening it. This command compares two states of a git repo and names each such
-change. It exits 1 until a commit message in the range records why, with a `Gate-change: <reason>` line.
+change.
 
 Status: beta. [Why it exists](WHY.md).
 
-## In plain words
-
-Think of automated software checks like a home inspection before a sale: the point is to catch real problems, not to
-pass by taking the batteries out of the smoke detector. `gate-integrity` watches a project's checks and tests and
-flags any edit that makes them easier to pass—such as deleting a check, skipping a test, or removing things a test
-verifies. If someone genuinely needs to remove or relax a check, the change is blocked until they write down a clear
-reason in the project's change history so everyone can see what changed and why. That way, a passing ("green") result
-always means the work actually met the bar, rather than that the bar was quietly lowered.
-
-## Install
+## Install 📦
 
 ```bash
 uv tool install "evocaslab-gate-integrity @ git+https://github.com/evocaslab/gate-integrity@v0.4.0#subdirectory=packages/gate-integrity"
 ```
 
-## Use
+## Use 🚀
 
-Run it in the repo to check:
+Run it in the repo to check. Here a change has just marked a test as skipped:
 
-```bash
-gate-integrity                      # merge base with origin/main against the working tree
-gate-integrity <base> --head <ref>  # between two refs
-gate-integrity --hooks-only         # only the hook set, no text patterns
-gate-integrity --json               # one JSON object: base, head, findings, reason_recorded
-gate-integrity --format check-result  # check-result/1 records, one JSON line each (unreleased; not in v0.4.0)
-gate-integrity --version
+```console
+$ gate-integrity
+tests/test_discount.py: test skipped or focused: @pytest.mark.skip(reason="fails after rounding change")
+Fix them, or record why in a commit message line: Gate-change: <reason>
 ```
 
-Exit code 0: nothing weakened, or a reason is recorded. 1: findings without a reason. 2: a wrong argument, or git
-cannot read what is needed: a `<base>` or `<ref>` that is not in the repo, or no `origin/main` to compare with; or the
-command itself failed. Neither is a verdict.
+It exits 1 until a commit message in the range records why, with a `Gate-change: <reason>` line. Options and exit codes:
+[using gate-integrity](docs/usage.md).
 
-`--format check-result` (unreleased; not in `v0.4.0`) prints
-[`check-result/1`](https://github.com/evocaslab/ommascore/blob/main/docs/spec.md) records on stdout, check
-`gate-integrity`, the subject being the name of the repo's top folder: one `pass` when nothing is weakened, else one
-record per finding with its file as `part`. A finding is `fail`, or `unknown` when it is `cannot tell`; with a recorded
-reason it is `warn`. A run that cannot check prints one `error` record. Stderr and the exit code are those of the text
-run. It does not go together with `--json`.
+The commonest findings ([the full list, and what is left to review](docs/findings.md)):
 
-## What it finds
+- a hook removed, made manual only or narrowed;
+- a test newly skipped, focused or expected to fail;
+- a test file that ends with fewer assertions or tests.
 
-- Hooks of `.pre-commit-config.yaml` and `prek.toml`, in the root and in subfolders: removed, made manual only, dropped
-  from a stage, a narrower trigger (`files`, `exclude`, `types`, `always_run`), a changed command, another `repo` behind
-  the same id, and any other changed field, unless it only changes what is shown or when the hook runs (`name`,
-  `description`, `verbose`, `log_file`, `priority`, `require_serial`, `fail_fast`) or updates a dependency's version.
-  Entries that share an id are compared stage by stage. The top-level settings are compared the same way.
-- A pattern in a changed `files` or `exclude` that pre-commit and prek may read differently, or that is not done after
-  10 seconds.
-- A subfolder config that becomes `orphan: true`, or that a `.gitignore` or `.ignore` newly hides from prek; and any
-  changed rule of a `.prekignore`. A folder that moved is compared with its old place when at least half of its files
-  came along.
-- The hook flow manifest `scripts/quality/hook-flow.yaml` (or the older `scripts/quality/commit-tier.yaml`): a hook
-  moved to a weaker or unknown tier, a changed effect, a manifest that can no longer be read.
-- A workflow that is deleted or renamed away, and a test file renamed from a usual test name (`test_*.py`,
-  `*_test.*`, `*.test.*`, `*.spec.*`, `tests/*.rs`) to another one. Your runner's own settings are not read.
-- A changed `offline` setting in `dev-flow.toml`.
-- Added lines in the diff: skipped, focused or expected-to-fail tests (pytest, unittest, the JavaScript runners, Rust,
-  Go, JUnit), `--no-verify`, bare `noqa` and `type: ignore`, raised timeouts; and a test file that ends with fewer
-  assertions or tests. Markdown, `docs/` and `practices/` are not scanned.
-- A check that a workflow, a recipe or another gate file (justfiles, makefiles, `.husky/`, `package.json` scripts,
-  `gate*.sh`, `scripts/{quality,release,ci}/`) no longer runs, or whose failure no longer counts. The command follows
-  recipes, scripts of this repo, called workflows and local actions, so a check may be renamed, merged or moved behind
-  `just` when the same command still runs as often. A move to a manual, nightly or unused place is a finding. Known are
-  the usual test runners, linters and scanners, and recipes and scripts with a name such as `test`, `lint` or `check`.
-- `cannot tell`, with the line: new shell around a check that the command does not follow, such as a condition, a loop,
-  `eval` or a status kept for later. The same for a workflow step in any shell but bash or sh (any change of its script
-  then), for a folder put before `PATH` (also through `$GITHUB_PATH` or a workflow's `env`), and for gate files that
-  start more than the command follows. Read it, and record a reason when it is fine.
-- Some honest changes are findings and need a `Gate-change:` line: a tool swapped for another one (`cargo test` to
-  `cargo nextest run`, `jest` to `vitest`), and a new clean-up line that may fail, such as `rm x || true`.
-- A workflow with checks that loses a trigger, or gets a narrower one (`paths-ignore`, fewer `branches`).
-- Added lines in gate files that let a failure pass: `|| true`, `|| :`, `|| exit 0`, `|| return 0`, `set +e`,
-  `continue-on-error` with anything but `false`, `SKIP`, `PREK_SKIP`, `if: false` and `if: 0`.
-- Added lines in test files that pass whatever the code does: an assertion that cannot fail (`assert True`,
-  `assert_eq!(1, 1)`, `expect(true).toBe(true)`), an `exit(0)`, a broad `except` that only passes, an `__eq__` that
-  always returns `True`.
+## Docs 📚
 
-Git runs without the filters, diff drivers, signature programs and replaced objects that `.gitattributes` or a git config
-may name, and never from a program inside the checked repo. `working-tree-encoding` and `ident` cannot be switched off: a
-file that newly gets one of them is a finding. Symlinks are not followed.
+- [Using gate-integrity](docs/usage.md): options, exit codes, `check-result/1` output, the agent skill.
+- [What it finds](docs/findings.md): every rule, and what is left to review.
+- [Needs](docs/needs.md): the tools and network access the repo needs.
+- [Development flow](docs/dev-flow.md): the gate tiers and how a change lands.
+- [User stories](docs/user-stories.md): what it is for.
+- [Decisions](docs/decisions/) and [the design of the Rust port and the next checks](docs/design/rust-port-and-checks.md):
+  why it is shaped so and what comes next.
+- [Going public](docs/design/going-public.md): what stands between the repo and a public release.
+- [Brand book](docs/brand.md): the name, mark and banner.
+- [A test that went quiet](learn/a-test-that-went-quiet.md): a short lesson with one caught and one unseen change.
+- [Why](WHY.md), [architecture](ARCHITECTURE.md), [contributing](CONTRIBUTING.md) and [changelog](CHANGELOG.md).
 
-Left to review:
+## Use with AI agents 🤖
 
-- in tests: a weaker assertion that keeps the count, a changed fixture or expected value, a deleted test file, a test
-  moved to a folder the runner does not read, and a rename with so many edits that git shows a new file;
-- in checks: a linter's own configuration, the script behind a local hook, a hook's new `rev` or dependency version, the
-  arguments and the matrix of a check, a program the list of checks does not know, what a sourced file or a program
-  outside the repo does, and gate configs of tools other than pre-commit and prek;
-- a check started through another program (`docker compose run app pytest`), or behind a value of an option the command
-  does not know: it reads those of `uv`, `npx`, `env`, `python`, `coverage run` and `cargo`, not those of `sudo`,
-  `timeout`, `nice`, `poetry` or others, and not a command given as a string (`npx -c`, `env -S`);
-- a `PATH` set by a called action, by a script that writes `$GITHUB_PATH`, by a `just` or `make` export, or by the
-  default shell of a Windows runner, which is read as bash;
-- a folder that moved and lost its gate config on the way, or that moved with less than half of its files;
-- files git does not track yet, except gate configs;
-- a hook moved from push to commit passes, though a rebase or a merge makes commits without the commit hook;
-- a `.git` folder prepared to mislead, for example with files marked as unchanged or rules in `.git/info`: check
-  commits of a fresh clone with `<base> --head <ref>` when you do not trust it. In a partial clone, fetch the missing
-  objects first: the command fetches nothing and stops with exit code 2.
+The agent skill [skills/gate-integrity/SKILL.md](skills/gate-integrity/SKILL.md) says when to run the check and how to
+clear a finding without cheating ([how to install it](docs/usage.md#use-with-ai-agents)). Rules for agents that develop
+this repo: [AGENTS.md](AGENTS.md).
 
-What comes next: [the design of the Rust port and the next checks](docs/design/rust-port-and-checks.md).
-
-## Use with AI agents
-
-The repo ships one agent skill, [skills/gate-integrity/SKILL.md](skills/gate-integrity/SKILL.md): when to run the check,
-how to read `--json` and how to clear a finding without cheating. It runs no scripts and fetches nothing. Copy the
-`skills/gate-integrity` folder into your agent's skills directory (for Claude Code, `.claude/skills/`). The rules for
-agents that develop this repo are in [AGENTS.md](AGENTS.md).
-
-## How this is built
+## How this is built 🛠️
 
 Most of this code and documentation is written by AI coding agents under the maintainer's direction. Changes pass the
 repository's automated checks before they land: tests, lints, type checks and a secret scan. Not every line is reviewed
 by a person. The working rules are in [AGENTS.md](AGENTS.md).
 
-## Develop
-
-Quick start, with [uv](https://docs.astral.sh/uv/) installed (`uv tool install rust-just` if `just` is missing):
-
-```bash
-just setup-all     # uv environment and git hooks
-just q-check       # full gate
-just q-integrity   # this repo checks itself
-```
-
-How to send a change: [CONTRIBUTING.md](CONTRIBUTING.md). How it is built: [ARCHITECTURE.md](ARCHITECTURE.md); what
-it is for: [user stories](docs/user-stories.md); why it is shaped so: [decisions](docs/decisions/).
-
-The name, mark and banner come from `brand/brand.yaml` ([brand book](docs/brand.md)); after editing it run
-`brandforge build .` and `brandforge check . --strict`, and never edit `brand/generated/` by hand.
-
-Release: bump the version in `packages/gate-integrity/pyproject.toml`, then
-`just release-tag <version>` on a clean `main`. It checks the version, runs the gate and creates the tag locally; pushing
-it is the maintainer's step.
-
-## Licence
+## License 📄
 
 MIT OR Apache-2.0, at your option ([LICENSE](LICENSE)). The name and artwork are not licensed. Report a vulnerability
 as [SECURITY.md](SECURITY.md) says; releases are listed in [CHANGELOG.md](CHANGELOG.md).
-
-## Needs
-
-Generated from `needs.yaml` (`needs render`).
-
-<!-- needs:begin (generated by scripts/needs.py render; do not edit) -->
-| Need | Contexts | Level | Why |
-| --- | --- | --- | --- |
-| `git` (tool) | develop, ci, release | required | version control and worktrees |
-| `uv` (tool) | develop, test, ci | required | runs the Python tools and the hooks |
-| `python` (tool) | develop, test | required | the interpreter uv installs for the package |
-| `just` (tool) | develop, test, ci, release | required | every command is a recipe |
-| `node` (tool) | develop | optional | the markdownlint hook runs on Node |
-| `pypi.org,files.pythonhosted.org,github.com` (network) | develop, test, release | required | uv sync and the hook repos are fetched on first use; later runs work offline |
-<!-- needs:end -->
