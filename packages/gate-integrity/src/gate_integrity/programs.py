@@ -85,8 +85,19 @@ WRAPPER_VALUED: Final = {
         {"--source", "--omit", "--include", "--rcfile", "--data-file", "--context", "--concurrency", "--debug"}
     ),
 }
-# The same for the options of cargo before its subcommand.
-CARGO_VALUED: Final = frozenset({"--color", "--config", "-Z", "-C", "--manifest-path", "--target-dir"})
+# The same for the options of a tool before its subcommand.
+SUBCOMMAND_VALUED: Final = {
+    "cargo": frozenset({"--color", "--config", "-Z", "-C", "--manifest-path", "--target-dir"}),
+    "mvn": frozenset(
+        """-f --file -pl --projects -rf --resume-from -s --settings -gs --global-settings -t --toolchains -P
+        --activate-profiles -D --define -T --threads -b --builder -l --log-file""".split()  # noqa: SIM905 - a long list
+    ),
+}
+_GRADLE_VALUED: Final = frozenset(
+    """-p --project-dir -b --build-file -c --settings-file -g --gradle-user-home -I --init-script -x --exclude-task
+    --project-cache-dir --include-build --console --warning-mode --max-workers""".split()  # noqa: SIM905 - a long list
+)
+SUBCOMMAND_VALUED.update(dict.fromkeys(("gradle", "gradlew"), _GRADLE_VALUED))
 # Programs that run another one after this word.
 STARTERS: Final = {"coverage": "run", "bundle": "exec"}
 SKIP_NAMES: Final = frozenset({"SKIP", "PREK_SKIP"})
@@ -96,9 +107,11 @@ PLAIN_VALUE: Final = re.compile(r"\d+[smh]?")
 
 def _targets(tool: str, rest: Sequence[str]) -> list[str]:
     """Return the targets a runner is asked for; none when its options run nothing."""
-    letters = "".join(word[1:] for word in rest if re.fullmatch(r"-[a-zA-Z]+", word))
-    idle = IDLE | IDLE_OPTIONS.get(tool, frozenset())
-    if not idle.isdisjoint(rest) or any(letter in IDLE_LETTERS.get(tool, "") for letter in letters):
+    # After `--` the words are the target's: only an option that idles any check counts there, not the runner's own.
+    own = rest[: rest.index("--")] if "--" in rest else rest
+    letters = "".join(word[1:] for word in own if re.fullmatch(r"-[a-zA-Z]+", word))
+    idle_own = not IDLE_OPTIONS.get(tool, frozenset()).isdisjoint(own)
+    if not IDLE.isdisjoint(rest) or idle_own or any(letter in IDLE_LETTERS.get(tool, "") for letter in letters):
         return []
     found: list[str] = []
     value = False
@@ -116,23 +129,19 @@ def _targets(tool: str, rest: Sequence[str]) -> list[str]:
     return [] if tool == "npm" and found[:1] == ["ci"] else found  # `npm ci` is an install
 
 
-def _shell_noexec(options: Sequence[str]) -> bool:
-    """Say whether a shell's own options enable syntax-check mode (`-n` or `-o noexec`)."""
-    index = 0
-    while index < len(options):
-        option = options[index]
-        if option == "--" or not option.startswith("-"):
-            return False
-        if re.fullmatch(r"-[a-zA-Z]*n[a-zA-Z]*", option):
+def _only_reads(options: Sequence[str]) -> bool:
+    """Whether a shell's leading options hold `-n` or `-o noexec`: it then reads the script and runs nothing."""
+    left = iter(options)
+    for word in left:
+        if word == "--" or not word.startswith(("-", "+")):
+            break
+        if re.fullmatch(r"-[a-zA-Z]*n[a-zA-Z]*", word):
             return True
-        if re.fullmatch(r"-[a-zA-Z]*c[a-zA-Z]*", option):
-            return False
-        if re.fullmatch(r"-[a-zA-Z]*o", option):
-            if index + 1 < len(options) and options[index + 1] == "noexec":
-                return True
-            index += 2
-            continue
-        index += 1
+        if re.fullmatch(r"-[a-zA-Z]*c[a-zA-Z]*", word):
+            break
+        # `-o` takes the name of the option that it sets
+        if re.fullmatch(r"[-+][a-zA-Z]*[oO]", word) and next(left, None) == "noexec" and word[0] == "-":
+            return True
     return False
 
 
@@ -154,7 +163,7 @@ def asked(words: Sequence[str]) -> tuple[str, list[str]]:
             skips = skips or (assigned[1] in SKIP_NAMES and bool(assigned[2]))
             continue
         program = PurePosixPath(word).name
-        if program in SHELLS and _shell_noexec(left):
+        if program in SHELLS and _only_reads(left):
             return "", []  # it only reads the script
         if program in {"npm", "pnpm", "yarn", "bun"} and left[:1] in (["exec"], ["x"], ["dlx"]):
             left = left[1:]
@@ -179,7 +188,7 @@ def named_check(program: str, rest: Sequence[str]) -> tuple[str, frozenset[str]]
     """Return the check that a program with these arguments is, or an empty text; and the arguments that select."""
     name = PurePosixPath(program).name
     if name in SUBCOMMANDS:
-        valued = CARGO_VALUED if name == "cargo" else frozenset[str]()
+        valued = SUBCOMMAND_VALUED.get(name, frozenset())
         plain = [
             word
             for before, word in zip(["", *rest], rest, strict=False)

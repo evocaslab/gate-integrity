@@ -69,6 +69,9 @@ bash -c 'cargo test; echo'
 bash -ec 'cargo test; echo'
 bash -ce 'cargo test; echo'
 bash -o pipefail -c 'cargo test | cat'
+bash -ceo pipefail 'cargo test | cat'
+bash -c -e 'cargo test; echo'
+bash -c -- 'cargo test'
 bash -c 'cargo test' || true
 case a in a) cargo test;; esac
 time cargo test

@@ -22,10 +22,14 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and vers
   now recognised.
 - Two-line `except` and `__eq__` headers ending in a comment are now checked for swallowed failures and always-equal
   overrides.
-- `bash -e -n script.sh` (and `-o noexec`) is now recognised as a syntax check that does not run the script.
-- Nested commands in `bash -ce '...'` and `bash -o pipefail -c '...'` are now read.
+- `bash -o noexec script.sh` is now read as a syntax check that does not run the script.
+- Nested commands in `bash -ce '...'`, `bash -c -e '...'` and `bash -o pipefail -c '...'` are now read.
 - `trap -- 'exit 0' EXIT` is now recognised as a trap that may hide a failure.
-
+- No false finding for a removed `!` branch pattern, a recipe marked `[script("bash", …)]`, or options handed to a
+  target after `--` (`just test -- -n auto`).
+- The JSON output no longer holds lone surrogates for a file name that is not UTF-8.
+- A check behind an option with a value (`mvn -f pom.xml test`, `gradle -p sub check`) is counted, and a shell that
+  only reads a script (`bash -e -n x.sh`) no longer counts as running it.
 ## [0.4.0] - 2026-12-29
 
 ### Breaking

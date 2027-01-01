@@ -9,7 +9,6 @@ earlier one unseen.
 from __future__ import annotations
 
 from collections.abc import Hashable, Mapping
-from pathlib import Path
 from typing import TYPE_CHECKING, Final, NamedTuple, cast, final, override
 
 import yaml
@@ -110,14 +109,6 @@ def parse(text: str | None) -> dict[str, Entry] | None:
         tier, effect = str(row.get("tier", UNKNOWN)), str(row.get("effect", UNKNOWN))
         found[str(name)] = Entry(tier, effect, row.get("fixer") is True)
     return found
-
-
-def load(repo: Path) -> dict[str, Entry] | None:
-    """Return the repo's manifest, or None when it has none that can be read."""
-    try:
-        return parse((repo / MANIFEST).read_text(encoding="utf-8"))
-    except OSError, UnicodeDecodeError:
-        return None
 
 
 def fixers(entries: Mapping[str, Entry]) -> tuple[str, ...]:
