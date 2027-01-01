@@ -2,7 +2,7 @@
 name: gate-integrity
 description: Check that a change did not weaken a repo's own gate - removed or later hooks, skipped tests, fewer assertions, bare suppressions - and clear a finding honestly. Use before committing or reviewing a change that touches tests, hooks, CI or linter comments, or when `gate-integrity` fails.
 license: MIT OR Apache-2.0
-compatibility: gate-integrity 0.1 or later, git, a repo with an `origin/main` ref or an explicit base ref.
+compatibility: gate-integrity 0.4 or later, git, a repo with an `origin/main` ref or an explicit base ref.
 ---
 
 # gate-integrity
@@ -22,8 +22,8 @@ a reason is recorded. Exit 1: findings without a reason.
 Exit 2: a wrong argument, a base that is not a ref of the repo, no `origin/main` to compare with, or
 the command itself failed (then there is no JSON). A `cannot tell` finding names what it does not follow (shell around a
 check, another shell of a workflow step, a folder put before `PATH`): read that line.
-`--format check-result` prints `check-result/1` records instead, for a tool that scores results; the exit code is the
-same.
+`--format check-result` (unreleased; not in `v0.4.0`) prints `check-result/1` records instead, for a tool that scores
+results; the exit code is the same.
 
 ## When it fails
 

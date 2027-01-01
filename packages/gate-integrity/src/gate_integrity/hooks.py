@@ -446,7 +446,7 @@ def hook_findings(
         h
         for ident, old in old_hooks.items()
         for new in [new_hooks.get(ident, [])]
-        if [h.filters for h in old] != [h.filters for h in new]
+        if any(a.filters != b.filters for a in old for b in new)  # any two may be compared: stages can swap
         for h in [*old, *new]
     ]
     matches = Matches([p for h in changed for p in h.filters], tracked)
@@ -465,8 +465,11 @@ def hook_findings(
                 if h.at_commit() and not deferred(ident, old_tiers, h.name) and deferred(ident, new_tiers, h.name)
             ]
         ) and any(h.at_commit() for h in old):
-            found.append(Finding(tier_file, "hook moved from commit to landing", ident))
+            # one finding per move: the line of `T0 to T2` says the same as this one, another weaker tier says more
             said = {f"{name}: T0 to T2" for name in moved}
             lines = [f for f in lines if f.line not in said]
+            weaker = [f.line for f in lines if f.kind == "hook moved to a weaker tier"]
+            if not all(any(line.startswith(f"{name}: ") for line in weaker) for name in moved):
+                found.append(Finding(tier_file, "hook moved from commit to landing", ident))
         found.extend(Finding(path, kind, f"{ident}: {what}") for kind, what in _entry_findings(old, new, matches))
     return lines + found

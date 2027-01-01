@@ -645,6 +645,16 @@ def test_a_config_that_grows_without_end_is_unreadable(text: str) -> None:
     ]
 
 
+def test_entries_that_swap_their_stages_are_compared_by_their_files() -> None:
+    py, ts = "id: lint, files: '\\.py$'", "id: lint, files: '\\.ts$'"
+    before = config(f"{py}, stages: [pre-commit]", f"{ts}, stages: [pre-push]")
+    after = config(f"{py}, stages: [pre-push]", f"{ts}, stages: [pre-commit]")
+    assert found(before, after) == [
+        f"{NARROWED} no longer runs for a.py, lib/b.py",
+        f"{NARROWED} no longer runs for web/c.ts",
+    ]
+
+
 def test_an_unreadable_old_config_is_a_finding() -> None:
     assert found("repos: [", config(LINT)) == [
         "gate config cannot be compared: the old version is not readable",
@@ -697,6 +707,10 @@ MANIFEST_UNREADABLE = [
         (manifest(), manifest(), []),
         (manifest(), manifest(lint="tier: T2, effect: check"), ["hook moved from commit to landing: lint"]),
         (manifest(), manifest(unit="tier: T4, effect: check"), ["hook moved to a weaker tier: unit-tests: T2 to T4"]),
+        # one finding per move: the line that names both tiers
+        (manifest(), manifest(lint="tier: T1, effect: check"), ["hook moved to a weaker tier: lint: T0 to T1"]),
+        (manifest(), manifest(lint="tier: T3, effect: check"), ["hook moved to a weaker tier: lint: T0 to T3"]),
+        (manifest(), manifest(lint="tier: manual, effect: check"), ["hook moved to a weaker tier: lint: T0 to manual"]),
         (manifest(), manifest(unit="tier: T0, effect: check"), []),  # earlier is stronger
         (
             manifest(),
