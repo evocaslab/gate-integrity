@@ -5,8 +5,10 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from pathlib import Path
 from typing import cast
 
@@ -16,7 +18,7 @@ from gate_integrity.check import REASON_TRAILER, path_findings, scan
 from gate_integrity.finding import Finding
 from gate_integrity.hooks import CONFIG, hook_findings
 from gate_integrity.patterns import portable
-from gate_integrity.repo import read_as_other_text
+from gate_integrity.repo import ignored, read_as_other_text
 
 
 def diff(path: str, removed: list[str], added: list[str]) -> str:
@@ -799,6 +801,7 @@ def test_in_another_repo_a_removed_hook_fails_until_a_commit_says_why(tmp_path: 
         ('kind = "tool"\noffline = true\n', 'kind = "tool"\n', "true to false"),
         (None, 'kind = "tool"\noffline = true\n', "false to true"),
         ('kind = "tool"\noffline = true\n', "offline = \n", "true to unreadable"),
+        ('kind = "tool"\noffline = true\n', 'offline = "yes"\n', "true to unreadable"),
         ('kind = "tool"\n', 'kind = "tool"\noffline = false\n', ""),
         (None, 'kind = "tool"\n', ""),
         ("offline = \n", 'kind = "tool"\noffline = true\n', ""),  # an unreadable base says nothing about a change
@@ -1325,6 +1328,22 @@ def test_a_manifest_in_a_linked_folder_is_not_followed(tmp_path: Path) -> None:
     done = run(repo, "HEAD", "--hooks-only")
     assert done.returncode == 1, done.stdout + done.stderr
     assert "hook flow manifest gone" in done.stdout
+
+
+@pytest.mark.parametrize("folder", ["..", "a/.git"])
+def test_ignored_skips_parent_and_git_folder_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, folder: str
+) -> None:
+    work = tmp_path / "work"
+    work.mkdir()
+
+    def kept(*, prefix: str) -> nullcontext[str]:
+        assert prefix
+        return nullcontext(str(work))
+
+    monkeypatch.setattr(tempfile, "TemporaryDirectory", kept)
+    assert ignored({folder: "*\n"}, ["a.py"]) == frozenset()
+    assert list(tmp_path.rglob(".gitignore")) == []
 
 
 def test_control_characters_cannot_forge_an_output_line() -> None:
