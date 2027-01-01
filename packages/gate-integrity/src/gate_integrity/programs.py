@@ -130,15 +130,18 @@ def _targets(tool: str, rest: Sequence[str]) -> list[str]:
 
 
 def _only_reads(options: Sequence[str]) -> bool:
-    """Whether a shell's leading options hold `-n`: it then reads the script and runs nothing."""
+    """Whether a shell's leading options hold `-n` or `-o noexec`: it then reads the script and runs nothing."""
     left = iter(options)
     for word in left:
         if word == "--" or not word.startswith(("-", "+")):
             break
-        if re.fullmatch(r"-[a-z]*n[a-z]*", word):
+        if re.fullmatch(r"-[a-zA-Z]*n[a-zA-Z]*", word):
             return True
-        if re.fullmatch(r"[-+][a-zA-Z]*[oO]", word):
-            _ = next(left, None)  # the name of the option that `-o` sets
+        if re.fullmatch(r"-[a-zA-Z]*c[a-zA-Z]*", word):
+            break
+        # `-o` takes the name of the option that it sets
+        if re.fullmatch(r"[-+][a-zA-Z]*[oO]", word) and next(left, None) == "noexec" and word[0] == "-":
+            return True
     return False
 
 
@@ -161,7 +164,7 @@ def asked(words: Sequence[str]) -> tuple[str, list[str]]:
             continue
         program = PurePosixPath(word).name
         if program in SHELLS and _only_reads(left):
-            return "", []
+            return "", []  # it only reads the script
         if program in {"npm", "pnpm", "yarn", "bun"} and left[:1] in (["exec"], ["x"], ["dlx"]):
             left = left[1:]
             continue

@@ -579,6 +579,8 @@ class _Reader:
 
     def _may_leave(self, trapped: Sequence[str]) -> bool:
         """Say whether the handler of a `trap` may end the script with a status of its own."""
+        if trapped[:1] == ["--"]:
+            trapped = trapped[1:]
         words = _unquoted(trapped[0]) if trapped else ""
         return LEAVES.search(words) is not None or not self.functions.keys().isdisjoint(re.findall(r"[\w-]+", words))
 
@@ -620,15 +622,22 @@ class _Reader:
         names = [PurePosixPath(word).name for word in words]
         start = next((number for number, name in enumerate(names) if name not in WRAPPERS or name in SHELLS), None)
         if start is not None and names[start] in SHELLS:
-            for number, option in enumerate(words[start + 1 :], start + 1):
-                if not option.startswith("-"):
+            number, takes_command = start + 1, False
+            # options may follow `-c`: the command is the first word that is none
+            while number < len(words) and words[number].startswith(("-", "+")):
+                option = words[number]
+                number += 1
+                if option == "--":
                     break
-                if re.fullmatch(r"-[a-z]*c", option) and number + 1 < len(words):
-                    shell = Shell()
-                    shell.configure(words[start + 1 : number + 1])
-                    nested = read(words[number + 1], shell)
-                    self.steps += [Step(step.words, step.conditions | conditions) for step in nested]
-                    return
+                takes_command = takes_command or re.fullmatch(r"-[a-zA-Z]*c[a-zA-Z]*", option) is not None
+                if re.fullmatch(r"[-+][a-zA-Z]*[oO][a-zA-Z]*", option):
+                    number += 1  # the name of the option that `-o` sets
+            if takes_command and number < len(words):
+                shell = Shell()
+                shell.configure(words[start + 1 : number])
+                nested = read(words[number], shell)
+                self.steps += [Step(step.words, step.conditions | conditions) for step in nested]
+                return
         self.steps.append(Step(tuple(words), conditions))
 
 

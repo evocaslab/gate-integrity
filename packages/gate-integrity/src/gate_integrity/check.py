@@ -344,7 +344,8 @@ def _hollow_findings(path: str, added: list[str]) -> list[Finding]:
             if (start := header.match(line)) is None:
                 continue
             rest = line[start.end() :]
-            if body.match(rest) or (not rest.strip() and body.match(after)):
+            rest_stripped = rest.lstrip()
+            if body.match(rest) or ((not rest_stripped or rest_stripped.startswith("#")) and body.match(after)):
                 found.append(Finding(path, kind, line))
     return found
 
