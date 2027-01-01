@@ -19,7 +19,7 @@
   Go, JUnit), `--no-verify`, bare `noqa` and `type: ignore`, raised timeouts; and a test file that ends with fewer
   assertions or tests. Markdown, `docs/` and `practices/` are not scanned.
 - A check that a workflow, a recipe or another gate file (justfiles, makefiles, `.husky/`, `package.json` scripts,
-  `gate*.sh`, `scripts/{quality,release,ci}/`) no longer runs, or whose failure no longer counts. The command follows
+  `gate.sh`, `gate-*.sh`, `scripts/{quality,release,ci}/`) no longer runs, or whose failure no longer counts. The command follows
   recipes, scripts of this repo, called workflows and local actions, so a check may be renamed, merged or moved behind
   `just` when the same command still runs as often. A move to a manual, nightly or unused place is a finding. Known are
   the usual test runners, linters and scanners, and recipes and scripts with a name such as `test`, `lint` or `check`.

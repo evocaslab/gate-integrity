@@ -792,6 +792,7 @@ def test_in_another_repo_a_removed_hook_fails_until_a_commit_says_why(tmp_path: 
         ('kind = "tool"\noffline = true\n', "offline = \n", "true to unreadable"),
         ('kind = "tool"\n', 'kind = "tool"\noffline = false\n', ""),
         (None, 'kind = "tool"\n', ""),
+        ("offline = \n", 'kind = "tool"\noffline = true\n', ""),  # an unreadable base says nothing about a change
     ],
 )
 def test_an_offline_switch_in_dev_flow_toml_needs_a_reason(
@@ -1106,6 +1107,16 @@ def test_a_prek_toml_beside_the_yaml_config_is_compared_with_it(tmp_path: Path) 
     save(tmp_path, CONFIG, config(UNIT), "weaker")
     _ = (tmp_path / "prek.toml").write_text(PREK_TOML)
     assert run(tmp_path, base, "--hooks-only").stdout == f"{CONFIG}: hook removed: lint\n"
+
+
+def test_a_prek_toml_that_is_not_toml_is_a_finding(tmp_path: Path) -> None:
+    _ = start(tmp_path)
+    save(tmp_path, "prek.toml", PREK_TOML, "config")
+    base = git(tmp_path, "rev-parse", "HEAD")
+    _ = (tmp_path / "prek.toml").write_text("repos = [\n")
+    done = run(tmp_path, base, "--hooks-only")
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert done.stdout.startswith("prek.toml: gate config cannot be read")
 
 
 def test_a_config_in_a_subfolder_is_compared(tmp_path: Path) -> None:
