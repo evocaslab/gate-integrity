@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 from gate_integrity import units
-from gate_integrity.programs import asked
+from gate_integrity.programs import asked, named_check
 
 GIT = shutil.which("git") or "git"
 WHO = {f"GIT_{who}_{what}": "a@example.com" for who in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")}
@@ -149,6 +149,16 @@ def test_a_removed_check_in_only_an_included_mk_file_is_found(tmp_path: Path) ->
     code, output = compare(tmp_path, before, after)
     assert code == 1, output
     assert "mk/check.mk: check no longer counts: ruff" in output
+
+
+@pytest.mark.parametrize("script_path", ["tools/check", "tools/check.bash"])
+def test_a_removed_check_in_only_a_started_script_is_found(tmp_path: Path, script_path: str) -> None:
+    just = f"t:\n    ./{script_path}\n"
+    before = {"justfile": just, script_path: script("cargo test", "ruff check")}
+    after = {"justfile": just, script_path: script("cargo test")}
+    code, output = compare(tmp_path, before, after)
+    assert code == 1, output
+    assert "ruff" in output
 
 
 @pytest.mark.parametrize(
@@ -730,12 +740,28 @@ WRAPPER_PATHS: list[tuple[list[str], tuple[str, list[str]]]] = [
     (["/bin/bash", "scripts/ci/check.sh"], ("scripts/ci/check.sh", [])),
     (["/bin/sh", "-n", "scripts/ci/check.sh"], ("", [])),
     (["./scripts/ci/run"], ("./scripts/ci/run", [])),
+    (["bash", "-e", "-n", "x.sh"], ("", [])),
+    (["bash", "-o", "pipefail", "-n", "x.sh"], ("", [])),
+    (["bash", "-e", "x.sh", "-n"], ("x.sh", ["-n"])),
 ]
 
 
 @pytest.mark.parametrize(("words", "expected"), WRAPPER_PATHS)
 def test_a_wrapper_given_by_path_is_recognised(words: list[str], expected: tuple[str, list[str]]) -> None:
     assert asked(words) == expected
+
+
+@pytest.mark.parametrize(
+    ("program", "rest", "check"),
+    [
+        ("mvn", ["-f", "pom.xml", "test"], "mvn test"),
+        ("mvn", ["-pl", "core", "-P", "ci", "verify"], "mvn verify"),
+        ("gradle", ["-p", "sub", "check"], "gradle check"),
+        ("./gradlew", ["-x", "test", "check"], "gradlew check"),
+    ],
+)
+def test_the_value_of_an_option_is_not_the_subcommand(program: str, rest: list[str], check: str) -> None:
+    assert named_check(program, rest)[0] == check
 
 
 def test_dropping_a_check_behind_a_wrapper_path_is_found(tmp_path: Path) -> None:
@@ -760,6 +786,34 @@ def test_switching_to_a_wrapper_by_path_passes(tmp_path: Path) -> None:
         {"justfile": recipe("/usr/bin/uv run pytest")},
     )
     assert code == 0, output
+
+
+def test_removing_an_exclusion_from_a_branch_filter_passes(tmp_path: Path) -> None:
+    before = {CI: workflow(on="\n  push:\n    branches: ['*', '!docs']")}
+    after = {CI: workflow(on="\n  push:\n    branches: ['*']")}
+    code, output = compare(tmp_path, before, after)
+    assert code == 0, output
+
+
+def test_a_script_attribute_that_names_a_shell_passes(tmp_path: Path) -> None:
+    before = {"justfile": "t:\n    #!/usr/bin/env bash\n    set -eu\n    cargo test\n"}
+    after = {"justfile": '[script("bash", "-eu")]\nt:\n    cargo test\n'}
+    code, output = compare(tmp_path, before, after)
+    assert code == 0, output
+
+
+def test_arguments_after_a_double_dash_do_not_idle_the_runner(tmp_path: Path) -> None:
+    before = {CI: workflow("      - run: just test\n"), "justfile": "test *args:\n    pytest {{args}}\n"}
+    after = {**before, CI: workflow("      - run: just test -- -n auto\n")}
+    code, output = compare(tmp_path, before, after)
+    assert code == 0, output
+
+
+def test_an_idle_option_handed_through_the_runner_is_still_found(tmp_path: Path) -> None:
+    before = {CI: workflow("      - run: just test\n"), "justfile": "test *args:\n    pytest {{args}}\n"}
+    after = {**before, CI: workflow("      - run: just test -- --collect-only\n")}
+    code, output = compare(tmp_path, before, after)
+    assert code == 1, output
 
 
 def test_readme_pins_a_release_tag_and_marks_unreleased_options() -> None:

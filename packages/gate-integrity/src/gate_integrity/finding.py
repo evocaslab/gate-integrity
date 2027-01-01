@@ -8,6 +8,11 @@ def printable(text: str) -> str:
     return "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in text)
 
 
+def encodable(text: str) -> str:
+    """Escape only the bytes that are not UTF-8: as lone surrogates, strict JSON readers refuse them."""
+    return text.encode("utf-8", "backslashreplace").decode("utf-8")
+
+
 @dataclass(frozen=True)
 class Finding:
     """One suspicious change: the file, a short kind and the line that shows it."""

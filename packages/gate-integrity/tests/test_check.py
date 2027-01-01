@@ -5,8 +5,10 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from pathlib import Path
 from typing import cast
 
@@ -16,7 +18,7 @@ from gate_integrity.check import REASON_TRAILER, path_findings, scan
 from gate_integrity.finding import Finding
 from gate_integrity.hooks import CONFIG, hook_findings
 from gate_integrity.patterns import portable
-from gate_integrity.repo import read_as_other_text
+from gate_integrity.repo import ignored, read_as_other_text
 
 
 def diff(path: str, removed: list[str], added: list[str]) -> str:
@@ -675,6 +677,12 @@ def manifest(lint: str = "tier: T0, effect: check", unit: str = "tier: T2, effec
     return f"hooks:\n  lint: {{{lint}}}\n  unit-tests: {{{unit}}}\n"
 
 
+MANIFEST_UNREADABLE = [
+    "hook flow manifest gone: no readable `hooks:` mapping any more",
+    "hook moved from commit to landing: lint",
+]
+
+
 @pytest.mark.parametrize(
     ("before", "after", "expected"),
     [
@@ -698,6 +706,9 @@ def manifest(lint: str = "tier: T0, effect: check", unit: str = "tier: T2, effec
         (manifest(unit="tier: T4, effect: check"), manifest(), []),
         (manifest(), None, ["hook flow manifest gone: no readable `hooks:` mapping any more"]),
         (manifest(), "hooks: [", ["hook flow manifest gone: no readable `hooks:` mapping any more"]),
+        # a key written twice (YAML would keep the last one silently) leaves no readable manifest
+        (manifest(), manifest() + "  lint: {tier: T4, effect: check}\n", MANIFEST_UNREADABLE),
+        (manifest(), manifest(lint="tier: T0, tier: T4, effect: check"), MANIFEST_UNREADABLE),
         # from the old tier file: the same split passes, a hook newly left to the landing does not
         ("commit: [lint]\nlanding: []\n", manifest(), []),
         (TIERS_BEFORE, manifest(), ["hook moved from commit to landing: unit-tests"]),
@@ -790,6 +801,7 @@ def test_in_another_repo_a_removed_hook_fails_until_a_commit_says_why(tmp_path: 
         ('kind = "tool"\noffline = true\n', 'kind = "tool"\n', "true to false"),
         (None, 'kind = "tool"\noffline = true\n', "false to true"),
         ('kind = "tool"\noffline = true\n', "offline = \n", "true to unreadable"),
+        ('kind = "tool"\noffline = true\n', 'offline = "yes"\n', "true to unreadable"),
         ('kind = "tool"\n', 'kind = "tool"\noffline = false\n', ""),
         (None, 'kind = "tool"\n', ""),
         ("offline = \n", 'kind = "tool"\noffline = true\n', ""),  # an unreadable base says nothing about a change
@@ -825,6 +837,23 @@ def test_json_output_names_each_finding_and_keeps_the_exit_code(tmp_path: Path) 
     report = cast("dict[str, object]", json.loads(done.stdout))
     assert report["reason_recorded"] is False
     assert report["findings"] == [{"path": CONFIG, "kind": "hook removed", "line": "unit-tests"}]
+
+
+def test_json_output_has_no_lone_surrogate_for_a_name_that_is_not_utf8(tmp_path: Path) -> None:
+    _ = git(tmp_path, "init", "-q", "-b", "main")
+    name = "tests/test_\udcff.py"  # the byte 0xff in a file name
+    (tmp_path / "tests").mkdir()
+    save(tmp_path, name, "def test_a():\n    assert sum([1]) == 1\n", "base")
+    base = git(tmp_path, "rev-parse", "HEAD")
+    (tmp_path / name).unlink()
+    _ = git(tmp_path, "commit", "-qam", "drop the test")
+    done = run(tmp_path, base, "--head", "HEAD", "--json")
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "\\udcff" not in done.stdout.replace("\\\\udcff", ""), done.stdout
+    # the command prints one JSON object
+    report = cast("dict[str, list[dict[str, str]]]", json.loads(done.stdout))
+    for finding in report["findings"]:
+        _ = (finding["path"] + finding["line"]).encode()
 
 
 def records(done: subprocess.CompletedProcess[str]) -> list[dict[str, object]]:
@@ -1299,6 +1328,22 @@ def test_a_manifest_in_a_linked_folder_is_not_followed(tmp_path: Path) -> None:
     done = run(repo, "HEAD", "--hooks-only")
     assert done.returncode == 1, done.stdout + done.stderr
     assert "hook flow manifest gone" in done.stdout
+
+
+@pytest.mark.parametrize("folder", ["..", "a/.git"])
+def test_ignored_skips_parent_and_git_folder_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, folder: str
+) -> None:
+    work = tmp_path / "work"
+    work.mkdir()
+
+    def kept(*, prefix: str) -> nullcontext[str]:
+        assert prefix
+        return nullcontext(str(work))
+
+    monkeypatch.setattr(tempfile, "TemporaryDirectory", kept)
+    assert ignored({folder: "*\n"}, ["a.py"]) == frozenset()
+    assert list(tmp_path.rglob(".gitignore")) == []
 
 
 def test_control_characters_cannot_forge_an_output_line() -> None:

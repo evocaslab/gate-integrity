@@ -11,7 +11,19 @@ from dataclasses import replace
 
 from gate_integrity.finding import Finding
 from gate_integrity.shell import TooMuchError
-from gate_integrity.units import GATE_FILES, IF, LEFT_OUT, SELECTED, WORKFLOWS, Run, Tree, Unit, items, triggers
+from gate_integrity.units import (
+    GATE_FILES,
+    IF,
+    LEFT_OUT,
+    SCRIPT,
+    SELECTED,
+    WORKFLOWS,
+    Run,
+    Tree,
+    Unit,
+    items,
+    triggers,
+)
 
 
 def _missed(old: Run, new: Run) -> list[str]:
@@ -107,7 +119,8 @@ def _trigger_findings(path: str, old: str | None, new: str | None) -> list[Findi
         for key in SELECTED:
             was, now = _patterns(filters, key), _patterns(after[event], key)
             excluded = {pattern for pattern in now - was if pattern.startswith("!")}
-            if key in after[event] and (key not in filters or was - now or excluded):
+            removed = {pattern for pattern in was - now if not pattern.startswith("!")}  # a lost `!` widens
+            if key in after[event] and (key not in filters or removed or excluded):
                 found.append(
                     Finding(path, "workflow trigger narrowed", f"{event}: only {key} {', '.join(sorted(now))}")
                 )
@@ -141,8 +154,9 @@ def run_findings(
     new: tuple[frozenset[str], Callable[[str], str | None]],
 ) -> list[Finding]:
     """Compare the gate files of two states (names, reader); `changes` are (status, old path, new path) rows."""
+    # a script counts too, with an extension or not: a gate file may start it
     touched = sorted(
-        {path for _, *paths in changes for path in paths if GATE_FILES.search(path) or path.endswith((".sh", ".bash"))}
+        {path for _, *paths in changes for path in paths if GATE_FILES.search(path) or SCRIPT.search(path)}
     )
     if not touched:
         return []
