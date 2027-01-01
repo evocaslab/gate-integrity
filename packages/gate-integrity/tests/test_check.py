@@ -1126,7 +1126,8 @@ def test_a_config_in_a_subfolder_is_compared(tmp_path: Path) -> None:
     save(tmp_path, ".prekignore", "web/\n", "ignore")
     assert ".prekignore: folder left out of the gate: web/" in run(tmp_path, nested, "--hooks-only").stdout
     _ = git(tmp_path, "rm", "-qr", "web")
-    assert "web/" not in run(tmp_path, nested, "--hooks-only").stdout.replace("gate: web/", "")
+    done = run(tmp_path, nested, "--hooks-only")
+    assert (done.returncode, done.stdout) == (1, ".prekignore: folder left out of the gate: web/\n")
 
 
 def nested(repo: Path, **files: str) -> str:
