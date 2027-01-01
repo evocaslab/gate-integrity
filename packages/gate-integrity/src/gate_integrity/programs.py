@@ -96,9 +96,11 @@ PLAIN_VALUE: Final = re.compile(r"\d+[smh]?")
 
 def _targets(tool: str, rest: Sequence[str]) -> list[str]:
     """Return the targets a runner is asked for; none when its options run nothing."""
-    letters = "".join(word[1:] for word in rest if re.fullmatch(r"-[a-zA-Z]+", word))
-    idle = IDLE | IDLE_OPTIONS.get(tool, frozenset())
-    if not idle.isdisjoint(rest) or any(letter in IDLE_LETTERS.get(tool, "") for letter in letters):
+    # After `--` the words are the target's: only an option that idles any check counts there, not the runner's own.
+    own = rest[: rest.index("--")] if "--" in rest else rest
+    letters = "".join(word[1:] for word in own if re.fullmatch(r"-[a-zA-Z]+", word))
+    idle_own = not IDLE_OPTIONS.get(tool, frozenset()).isdisjoint(own)
+    if not IDLE.isdisjoint(rest) or idle_own or any(letter in IDLE_LETTERS.get(tool, "") for letter in letters):
         return []
     found: list[str] = []
     value = False

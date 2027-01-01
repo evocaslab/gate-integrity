@@ -41,7 +41,7 @@ MAKE_HEAD: Final = re.compile(r"([^\s:=#][^:=#]*?)\s*::?(?![:=])(.*)")
 # Attributes of a recipe that change nothing about when and how it runs.
 HARMLESS: Final = re.compile(
     r"(private|default|no-cd|no-exit-message|no-quiet|positional-arguments|parallel|script)"
-    r"|(group|doc|metadata|working-directory|arg|extension|env)\s*[(:].*"
+    r"|(group|doc|metadata|working-directory|arg|extension|env|script)\s*[(:].*"  # `_body` reads a script's shell
 )
 MAKE_SETTING: Final = re.compile(r"(\.IGNORE|\.ONESHELL|-?s?include|define|ifn?eq|ifn?def)\b.*")
 MAKE_VARIABLE: Final = re.compile(r"(?:export\s+|override\s+)*(SHELL|\.SHELLFLAGS|(?:GNU)?MAKEFLAGS)\s*[:+?]*=\s*(.*)")

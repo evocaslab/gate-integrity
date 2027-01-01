@@ -675,6 +675,12 @@ def manifest(lint: str = "tier: T0, effect: check", unit: str = "tier: T2, effec
     return f"hooks:\n  lint: {{{lint}}}\n  unit-tests: {{{unit}}}\n"
 
 
+MANIFEST_UNREADABLE = [
+    "hook flow manifest gone: no readable `hooks:` mapping any more",
+    "hook moved from commit to landing: lint",
+]
+
+
 @pytest.mark.parametrize(
     ("before", "after", "expected"),
     [
@@ -698,6 +704,9 @@ def manifest(lint: str = "tier: T0, effect: check", unit: str = "tier: T2, effec
         (manifest(unit="tier: T4, effect: check"), manifest(), []),
         (manifest(), None, ["hook flow manifest gone: no readable `hooks:` mapping any more"]),
         (manifest(), "hooks: [", ["hook flow manifest gone: no readable `hooks:` mapping any more"]),
+        # a key written twice (YAML would keep the last one silently) leaves no readable manifest
+        (manifest(), manifest() + "  lint: {tier: T4, effect: check}\n", MANIFEST_UNREADABLE),
+        (manifest(), manifest(lint="tier: T0, tier: T4, effect: check"), MANIFEST_UNREADABLE),
         # from the old tier file: the same split passes, a hook newly left to the landing does not
         ("commit: [lint]\nlanding: []\n", manifest(), []),
         (TIERS_BEFORE, manifest(), ["hook moved from commit to landing: unit-tests"]),
@@ -825,6 +834,23 @@ def test_json_output_names_each_finding_and_keeps_the_exit_code(tmp_path: Path) 
     report = cast("dict[str, object]", json.loads(done.stdout))
     assert report["reason_recorded"] is False
     assert report["findings"] == [{"path": CONFIG, "kind": "hook removed", "line": "unit-tests"}]
+
+
+def test_json_output_has_no_lone_surrogate_for_a_name_that_is_not_utf8(tmp_path: Path) -> None:
+    _ = git(tmp_path, "init", "-q", "-b", "main")
+    name = "tests/test_\udcff.py"  # the byte 0xff in a file name
+    (tmp_path / "tests").mkdir()
+    save(tmp_path, name, "def test_a():\n    assert sum([1]) == 1\n", "base")
+    base = git(tmp_path, "rev-parse", "HEAD")
+    (tmp_path / name).unlink()
+    _ = git(tmp_path, "commit", "-qam", "drop the test")
+    done = run(tmp_path, base, "--head", "HEAD", "--json")
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "\\udcff" not in done.stdout.replace("\\\\udcff", ""), done.stdout
+    # the command prints one JSON object
+    report = cast("dict[str, list[dict[str, str]]]", json.loads(done.stdout))
+    for finding in report["findings"]:
+        _ = (finding["path"] + finding["line"]).encode()
 
 
 def records(done: subprocess.CompletedProcess[str]) -> list[dict[str, object]]:
