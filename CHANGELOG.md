@@ -23,6 +23,8 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and vers
 - No false finding for a removed `!` branch pattern, a recipe marked `[script("bash", …)]`, or options handed to a
   target after `--` (`just test -- -n auto`).
 - The JSON output no longer holds lone surrogates for a file name that is not UTF-8.
+- A check behind an option with a value (`mvn -f pom.xml test`, `gradle -p sub check`) is counted, and a shell that
+  only reads a script (`bash -e -n x.sh`) no longer counts as running it.
 
 ## [0.4.0] - 2026-12-29
 

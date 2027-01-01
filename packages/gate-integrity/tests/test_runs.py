@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from gate_integrity.programs import asked
+from gate_integrity.programs import asked, named_check
 
 GIT = shutil.which("git") or "git"
 WHO = {f"GIT_{who}_{what}": "a@example.com" for who in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")}
@@ -698,12 +698,28 @@ WRAPPER_PATHS: list[tuple[list[str], tuple[str, list[str]]]] = [
     (["/bin/bash", "scripts/ci/check.sh"], ("scripts/ci/check.sh", [])),
     (["/bin/sh", "-n", "scripts/ci/check.sh"], ("", [])),
     (["./scripts/ci/run"], ("./scripts/ci/run", [])),
+    (["bash", "-e", "-n", "x.sh"], ("", [])),
+    (["bash", "-o", "pipefail", "-n", "x.sh"], ("", [])),
+    (["bash", "-e", "x.sh", "-n"], ("x.sh", ["-n"])),
 ]
 
 
 @pytest.mark.parametrize(("words", "expected"), WRAPPER_PATHS)
 def test_a_wrapper_given_by_path_is_recognised(words: list[str], expected: tuple[str, list[str]]) -> None:
     assert asked(words) == expected
+
+
+@pytest.mark.parametrize(
+    ("program", "rest", "check"),
+    [
+        ("mvn", ["-f", "pom.xml", "test"], "mvn test"),
+        ("mvn", ["-pl", "core", "-P", "ci", "verify"], "mvn verify"),
+        ("gradle", ["-p", "sub", "check"], "gradle check"),
+        ("./gradlew", ["-x", "test", "check"], "gradlew check"),
+    ],
+)
+def test_the_value_of_an_option_is_not_the_subcommand(program: str, rest: list[str], check: str) -> None:
+    assert named_check(program, rest)[0] == check
 
 
 def test_dropping_a_check_behind_a_wrapper_path_is_found(tmp_path: Path) -> None:
