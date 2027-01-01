@@ -33,6 +33,8 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and vers
 - Removing the run of all tests (`pytest`) is now reported when a run of only a part (`pytest tests/unit`) remains.
 - A check behind an option with a value (`mvn -f pom.xml test`, `gradle -p sub check`) is counted, and a shell that
   only reads a script (`bash -e -n x.sh`) no longer counts as running it.
+- Entries of one hook that swap their stages are compared by their files, not refused as "a pattern takes too long".
+- A hook moved from commit to a tier weaker than landing gives one finding, not two.
 
 ## [0.4.0] - 2026-12-29
 
