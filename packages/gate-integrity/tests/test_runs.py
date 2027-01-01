@@ -139,7 +139,9 @@ def test_a_check_that_no_longer_counts_is_found(tmp_path: Path, name: str) -> No
     path, before, after = WEAKER[name]
     code, output = compare(tmp_path, {path: before}, {path: after})
     assert code == 1, output
-    assert path in output
+    # A `gate escape` finding alone names the path too, so it would hide that the runs were not compared.
+    kinds = ("check no longer counts", "cannot tell", "workflow trigger")
+    assert any(f"{path}: {kind}" in output for kind in kinds), output
 
 
 def test_a_removed_check_in_only_an_included_mk_file_is_found(tmp_path: Path) -> None:
@@ -555,7 +557,7 @@ def test_shell_that_may_skip_the_check_is_found(tmp_path: Path, name: str) -> No
     path, before, after = UNCLEAR[name]
     code, output = compare(tmp_path, {path: before}, {path: after})
     assert code == 1, output
-    assert path in output
+    assert any(f"{path}: {kind}" in output for kind in ("cannot tell", "check no longer counts")), output
 
 
 LINES = {
