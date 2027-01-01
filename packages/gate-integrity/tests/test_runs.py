@@ -481,6 +481,7 @@ TOO_MUCH: dict[str, tuple[Files, str]] = {
     "functions": ({SCRIPT: functions_twice("f0; cargo test")}, SCRIPT),
     "functions as a handler": ({SCRIPT: functions_twice("cargo test || f0")}, SCRIPT),
     "workflows": (nested_workflows(), CI),
+    "nesting": ({SCRIPT: script("echo " + "$(" * 3000 + "cargo test" + ")" * 3000)}, SCRIPT),
 }
 
 
