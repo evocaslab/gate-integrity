@@ -44,11 +44,18 @@ def _same(old: Run, new: Run) -> bool:
     return old.check == new.check or (old.same_as != "" and old.same_as == new.same_as)
 
 
+def _selects(run: Run) -> bool:
+    """Say whether the arguments of a command narrow it to a part; `.` is all of it."""
+    plain = [word for word in run.arguments if not word.startswith("-") and word not in {".", "./"}]
+    return bool(plain) or not run.arguments.isdisjoint({"-p", "--package", "--test", "--bin", "-k", "-m"})
+
+
 def _covers(new: Run, old: Run) -> bool:
-    """Say whether one command does the work of another one too: the same arguments and more, or no selection at all."""
-    plain = [word for word in new.arguments if not word.startswith("-")]
-    selects = plain or not new.arguments.isdisjoint({"-p", "--package", "--test", "--bin", "-k", "-m"})
-    return old.machine == new.machine and (old.arguments <= new.arguments or not selects)
+    """Say whether one command does the work of another one too.
+
+    It does when it selects nothing, or when both select and it has the arguments of the other one and more.
+    """
+    return old.machine == new.machine and (not _selects(new) or (_selects(old) and old.arguments <= new.arguments))
 
 
 def _finding(run: Run, new: Sequence[Run]) -> Finding:
@@ -76,7 +83,11 @@ def lost(old: Iterable[Run], new: Sequence[Run]) -> list[Finding]:
     def fits(run: Run, other: Run) -> bool:
         return _same(run, other) and other.conditions <= run.conditions and not _missed(run, other)
 
-    for run in sorted(old, key=lambda run: len(run.conditions)):
+    def reworded(run: Run) -> bool:
+        return not any(fits(run, other) and other.arguments == run.arguments for other in left)
+
+    # those that are still there as written are paired first, so that another one does not take their place
+    for run in sorted(old, key=lambda run: (len(run.conditions), reworded(run))):
         if found := [other for other in left if fits(run, other)]:
             left.remove(
                 max(
