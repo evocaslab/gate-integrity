@@ -71,7 +71,7 @@ no tautology such as `assert True`. A wrong answer of `84` or `86` now passes qu
 
 ## Limit: this case needs a reviewer
 
-As the [README](../README.md) notes under "Left to review", `gate-integrity` does not catch a weaker assertion that
+As the [list of findings](../docs/findings.md) notes under "Left to review", `gate-integrity` does not catch a weaker assertion that
 keeps the assertion count, nor a changed fixture or expected value. The `pytest.approx(85, abs=1)` edit is that limit in
 practice: an automated diff check cannot tell whether a tolerance is a real requirement or a quiet way to make a broken
 test pass. A pass from `gate-integrity` rules out the blunt weakenings; deciding whether an assertion still checks what

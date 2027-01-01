@@ -3,4 +3,4 @@ kind: component
 name: "T0 commit"
 tags: [tier]
 lane: Commit
-description: "prek pre-commit hooks on the changed files (uv-lock, file checks, markdownlint, justfile format, gitleaks, ruff, needs, the flow check dev-flow). Blocks the commit."
+description: "prek pre-commit hooks on the changed files (uv-lock, file checks, markdownlint, justfile format, gitleaks, ruff, needs with its table in docs/needs.md, the flow check dev-flow). Blocks the commit."
