@@ -24,8 +24,9 @@ CHECKS: Final = 5_000
 CALL_COST: Final = 20  # one more reading of a called workflow or action
 
 GATE_FILES: Final = re.compile(
-    r"(^|/)(\.pre-commit-config\.ya?ml|\.?justfile|[\w-]+\.just|(GNU)?makefile|package\.json|\.husky/[\w.-]+"
-    r"|gate(-[\w-]+)?\.sh|scripts/(quality|release|ci)/([\w.-]+/)*([\w-]+|[\w.-]+\.(sh|bash))|\.github/.*\.ya?ml)$",
+    r"(^|/)(\.pre-commit-config\.ya?ml|\.?justfile|[\w-]+\.just|(GNU)?makefile|[\w-]+\.mk|package\.json"
+    r"|\.husky/[\w.-]+|gate(-[\w-]+)?\.sh|scripts/(quality|release|ci)/([\w.-]+/)*([\w-]+|[\w.-]+\.(sh|bash))"
+    r"|\.github/.*\.ya?ml)$",
     re.IGNORECASE,
 )
 JUST: Final = re.compile(r"(^|/)(\.?justfile|[\w-]+\.just)$", re.IGNORECASE)

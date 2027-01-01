@@ -20,6 +20,7 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and vers
 
 - Checks started through a wrapper given by path (such as `/usr/bin/uv run pytest` or `/usr/bin/python3 -m pytest`) are
   now recognised.
+- A change only in an included `*.mk` file is now compared against its previous state, so a removed check is reported.
 
 ## [0.4.0] - 2026-12-29
 
