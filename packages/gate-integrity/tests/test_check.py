@@ -16,6 +16,7 @@ from gate_integrity.check import REASON_TRAILER, path_findings, scan
 from gate_integrity.finding import Finding
 from gate_integrity.hooks import CONFIG, hook_findings
 from gate_integrity.patterns import portable
+from gate_integrity.repo import read_as_other_text
 
 
 def diff(path: str, removed: list[str], added: list[str]) -> str:
@@ -207,7 +208,7 @@ def test_an_honest_test_line_is_not_flagged(path: str, added: list[str]) -> None
 
 
 def test_a_test_file_that_only_loses_lines_is_read() -> None:
-    assert not scan(diff("tests/test_a.py", ["x = 1"], []))
+    assert kinds(diff("tests/test_a.py", ["    assert a"], [])) == {"assertions removed"}
 
 
 def test_lines_of_two_hunks_are_not_joined() -> None:
@@ -603,6 +604,12 @@ def test_a_pattern_that_never_finishes_is_a_finding(monkeypatch: pytest.MonkeyPa
     assert lines == ["lint: its files:/exclude: changed and cannot be compared (a pattern takes too long)"]
 
 
+def test_a_portable_but_invalid_regex_in_files_is_unreadable() -> None:
+    assert found(config(LINT), config("id: lint, files: '('")) == [
+        f"{NARROWED} its files:/exclude: changed and cannot be compared (not a readable regex)",
+    ]
+
+
 def bomb(value: str) -> str:
     """Build aliases that stand for 10^9 copies of one value."""
     lines = [f"x0: &x0 {value}"]
@@ -623,8 +630,21 @@ def test_a_config_that_grows_without_end_is_unreadable(text: str) -> None:
     assert found(config("id: lint"), text) == [
         "gate config cannot be read: the new version is not a YAML or TOML mapping",
     ]
-    assert found(config("id: lint"), config("id: lint"), (manifest(), text)) == [
+    assert found(config("id: lint"), config("id: lint"), (manifest(), text + manifest())) == [
         "hook flow manifest gone: no readable `hooks:` mapping any more",
+    ]
+
+
+def test_an_unreadable_old_config_is_a_finding() -> None:
+    assert found("repos: [", config(LINT)) == [
+        "gate config cannot be compared: the old version is not readable",
+    ]
+
+
+def test_an_entry_with_an_unclosed_quote_is_compared_whole() -> None:
+    after = config('id: lint, entry: "ruff check \'unclosed"')
+    assert found(config("id: lint, entry: ruff check"), after) == [
+        'hook command changed: lint: now `"ruff check \'unclosed"`, was `ruff check`',
     ]
 
 
@@ -1010,6 +1030,29 @@ def test_an_attribute_that_changes_what_git_reads_is_found(tmp_path: Path, attri
     # one that was there before is not a change
     after = git(tmp_path, "rev-parse", "HEAD")
     assert "hidden from the diff" not in run(tmp_path, after).stdout
+
+
+def test_read_as_other_text_treats_existing_attributes_as_new_when_source_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _ = start(tmp_path)
+    save(tmp_path, ".gitattributes", "tests/*.py ident\n", "attributes")
+    after = git(tmp_path, "rev-parse", "HEAD")
+
+    def fake_git(*args: str, data: bytes = b"") -> subprocess.CompletedProcess[bytes]:
+        if any(arg.startswith("--source=") for arg in args):
+            return subprocess.CompletedProcess(args, 129, b"", b"error: unknown option 'source'")
+        return subprocess.run(  # noqa: S603 - test argv
+            [GIT, *args],
+            input=data,
+            capture_output=True,
+            check=False,
+            env=GIT_ENV,
+        )
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("gate_integrity.repo._git", fake_git)
+    assert read_as_other_text(after) == {"ident=set": ["tests/test_a.py"]}
 
 
 def test_a_signature_check_cannot_give_the_reason(tmp_path: Path) -> None:
