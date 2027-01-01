@@ -20,6 +20,9 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and vers
 
 - Checks started through a wrapper given by path (such as `/usr/bin/uv run pytest` or `/usr/bin/python3 -m pytest`) are
   now recognised.
+- No false finding for a removed `!` branch pattern, a recipe marked `[script("bash", …)]`, or options handed to a
+  target after `--` (`just test -- -n auto`).
+- The JSON output no longer holds lone surrogates for a file name that is not UTF-8.
 
 ## [0.4.0] - 2026-12-29
 

@@ -17,7 +17,7 @@ import typer
 
 from gate_integrity import __version__, records
 from gate_integrity.check import attribute_findings, compare_hooks, path_findings, recorded_reason, scan
-from gate_integrity.finding import Finding, printable
+from gate_integrity.finding import Finding, encodable, printable
 from gate_integrity.repo import (
     GitError,
     changed_paths,
@@ -132,7 +132,7 @@ def run(  # noqa: PLR0913 - typer: one parameter per command-line option
         typer.echo(printable(str(error)), err=True)
         raise typer.Exit(2) from error
     if as_json:
-        rows = [asdict(finding) for finding in verdict.findings]
+        rows = [asdict(Finding(encodable(f.path), f.kind, encodable(f.line))) for f in verdict.findings]
         report = {"base": verdict.ref, "head": head, "findings": rows, "reason_recorded": verdict.recorded}
         typer.echo(json.dumps(report))
     elif as_records:

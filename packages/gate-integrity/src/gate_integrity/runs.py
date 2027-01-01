@@ -107,7 +107,8 @@ def _trigger_findings(path: str, old: str | None, new: str | None) -> list[Findi
         for key in SELECTED:
             was, now = _patterns(filters, key), _patterns(after[event], key)
             excluded = {pattern for pattern in now - was if pattern.startswith("!")}
-            if key in after[event] and (key not in filters or was - now or excluded):
+            removed = {pattern for pattern in was - now if not pattern.startswith("!")}  # a lost `!` widens
+            if key in after[event] and (key not in filters or removed or excluded):
                 found.append(
                     Finding(path, "workflow trigger narrowed", f"{event}: only {key} {', '.join(sorted(now))}")
                 )

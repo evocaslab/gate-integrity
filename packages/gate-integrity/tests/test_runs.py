@@ -730,6 +730,34 @@ def test_switching_to_a_wrapper_by_path_passes(tmp_path: Path) -> None:
     assert code == 0, output
 
 
+def test_removing_an_exclusion_from_a_branch_filter_passes(tmp_path: Path) -> None:
+    before = {CI: workflow(on="\n  push:\n    branches: ['*', '!docs']")}
+    after = {CI: workflow(on="\n  push:\n    branches: ['*']")}
+    code, output = compare(tmp_path, before, after)
+    assert code == 0, output
+
+
+def test_a_script_attribute_that_names_a_shell_passes(tmp_path: Path) -> None:
+    before = {"justfile": "t:\n    #!/usr/bin/env bash\n    set -eu\n    cargo test\n"}
+    after = {"justfile": '[script("bash", "-eu")]\nt:\n    cargo test\n'}
+    code, output = compare(tmp_path, before, after)
+    assert code == 0, output
+
+
+def test_arguments_after_a_double_dash_do_not_idle_the_runner(tmp_path: Path) -> None:
+    before = {CI: workflow("      - run: just test\n"), "justfile": "test *args:\n    pytest {{args}}\n"}
+    after = {**before, CI: workflow("      - run: just test -- -n auto\n")}
+    code, output = compare(tmp_path, before, after)
+    assert code == 0, output
+
+
+def test_an_idle_option_handed_through_the_runner_is_still_found(tmp_path: Path) -> None:
+    before = {CI: workflow("      - run: just test\n"), "justfile": "test *args:\n    pytest {{args}}\n"}
+    after = {**before, CI: workflow("      - run: just test -- --collect-only\n")}
+    code, output = compare(tmp_path, before, after)
+    assert code == 1, output
+
+
 def test_readme_pins_a_release_tag_and_marks_unreleased_options() -> None:
     root = Path(__file__).resolve().parents[3]
     readme = (root / "README.md").read_text(encoding="utf-8")
