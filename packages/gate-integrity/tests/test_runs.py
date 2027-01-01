@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from gate_integrity import units
 from gate_integrity.programs import asked, named_check
 
 GIT = shutil.which("git") or "git"
@@ -139,6 +140,47 @@ def test_a_check_that_no_longer_counts_is_found(tmp_path: Path, name: str) -> No
     code, output = compare(tmp_path, {path: before}, {path: after})
     assert code == 1, output
     assert path in output
+
+
+def test_a_removed_check_in_only_an_included_mk_file_is_found(tmp_path: Path) -> None:
+    makefile = "include mk/check.mk\n"
+    before = {"Makefile": makefile, "mk/check.mk": "check:\n\tcargo test\n\truff check\n"}
+    after = {"Makefile": makefile, "mk/check.mk": "check:\n\tcargo test\n"}
+    code, output = compare(tmp_path, before, after)
+    assert code == 1, output
+    assert "mk/check.mk: check no longer counts: ruff" in output
+
+
+@pytest.mark.parametrize("script_path", ["tools/check", "tools/check.bash"])
+def test_a_removed_check_in_only_a_started_script_is_found(tmp_path: Path, script_path: str) -> None:
+    just = f"t:\n    ./{script_path}\n"
+    before = {"justfile": just, script_path: script("cargo test", "ruff check")}
+    after = {"justfile": just, script_path: script("cargo test")}
+    code, output = compare(tmp_path, before, after)
+    assert code == 1, output
+    assert "ruff" in output
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "justfile",
+        ".justfile",
+        "Justfile",
+        "just/quality.just",
+        "Makefile",
+        "GNUmakefile",
+        "makefile",
+        "mk/check.mk",
+        "checks.mk",
+        "package.json",
+        ".github/workflows/ci.yml",
+        ".github/actions/check/action.yaml",
+    ],
+)
+def test_every_unit_file_kind_is_a_gate_file(path: str) -> None:
+    assert units.GATE_FILES.search(path) is not None
+    assert any(pattern.search(path) for pattern in (units.JUST, units.MAKE, units.PACKAGE, units.WORKFLOWS))
 
 
 def test_a_dash_beside_an_emptied_workflow_is_found(tmp_path: Path) -> None:
