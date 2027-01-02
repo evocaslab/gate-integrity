@@ -12,8 +12,15 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and vers
 - `WHY.md` compares the command with other tools and says when to pick one instead.
 - `--format check-result` prints `check-result/1` records; a run that cannot check prints one `error` record and exits 2.
 
+- `Gate-change: <path>: <reason>` covers the findings of one file; the command prints what each reason covers, and
+  the JSON output has them as `reasons`.
+
 ### Changed
 
+- `Gate-change: none`, `no`, `n/a` or `not ...` no longer counts as a reason.
+- A test moved to another test file, and a strictness option added to a hook's command, are no longer findings.
+- Removed test files of Go, JUnit, bats and `rstest`, removed Python check scripts, `pip-audit` and `bandit` are now
+  findings.
 - Faster on large changes: YAML is read through libyaml where PyYAML has it (about a quarter off a 2767 commit range).
 
 ### Fixed

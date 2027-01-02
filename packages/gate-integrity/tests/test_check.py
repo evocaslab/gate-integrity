@@ -14,10 +14,11 @@ from typing import cast
 
 import pytest
 from gate_integrity import __version__
-from gate_integrity.check import REASON_TRAILER, path_findings, scan
+from gate_integrity.check import path_findings, scan
 from gate_integrity.finding import Finding
 from gate_integrity.hooks import CONFIG, hook_findings
 from gate_integrity.patterns import portable
+from gate_integrity.reasons import REASON_TRAILER, read_reasons
 from gate_integrity.repo import ignored, read_as_other_text
 
 
@@ -1366,6 +1367,124 @@ def test_ignored_skips_parent_and_git_folder_names(
     monkeypatch.setattr(tempfile, "TemporaryDirectory", kept)
     assert ignored({folder: "*\n"}, ["a.py"]) == frozenset()
     assert list(tmp_path.rglob(".gitignore")) == []
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "none",
+        "None.",
+        "NONE - only a rename",
+        "no",
+        "no.",
+        "n/a",
+        "N/A (docs)",
+        "not needed",
+        "Not a weakening",
+        "`none`",
+    ],
+)
+def test_a_line_that_says_there_is_nothing_to_record_covers_nothing(tmp_path: Path, line: str) -> None:
+    _ = start(tmp_path)
+    save(tmp_path, CONFIG, config(LINT, UNIT), "config")
+    base = git(tmp_path, "rev-parse", "HEAD")
+    save(tmp_path, CONFIG, config(LINT), f"drop\n\nGate-change: {line}")
+    done = run(tmp_path, base, "--head", "HEAD")
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert f"This line gives no reason: Gate-change: {line}" in done.stderr
+
+
+def test_a_reason_may_start_with_no() -> None:
+    finding = Finding("a.py", "kind", "line")
+    reasons, refused = read_reasons("Gate-change: no longer used since the port\n", [finding], frozenset())
+    assert ([r.covers for r in reasons], refused) == ([(0,)], [])
+
+
+def test_the_command_says_which_finding_each_reason_covers(tmp_path: Path) -> None:
+    base = start(tmp_path)
+    save(tmp_path, "tests/test_b.py", "def test_b():\n    assert g() == 1\n", "second")
+    base = git(tmp_path, "rev-parse", "HEAD")
+    save(tmp_path, "tests/test_a.py", SKIPPED, "skip a")
+    save(tmp_path, "tests/test_b.py", SKIPPED, "skip b\n\nGate-change: tests/test_a.py: flaky, B-1")
+    first = run(tmp_path, base, "--head", "HEAD", "--json")
+    report = cast("dict[str, object]", json.loads(first.stdout))
+    assert (first.returncode, report["reason_recorded"]) == (1, False)
+    refused = run(tmp_path, base, "--head", "HEAD")
+    assert "Gate-change: tests/test_a.py: flaky, B-1\n  covers tests/test_a.py: " in refused.stdout
+    assert "Not covered by a reason: tests/test_b.py: " in refused.stderr
+    assert "Not covered by a reason: tests/test_a.py" not in refused.stderr
+    _ = git(tmp_path, "commit", "-q", "--allow-empty", "-m", "why\n\nGate-change: tests/test_b.py: same cause")
+    passed = run(tmp_path, base, "--head", "HEAD")
+    assert passed.returncode == 0, passed.stdout + passed.stderr
+    assert "  covers tests/test_b.py: " in passed.stdout
+
+
+@pytest.mark.parametrize(
+    ("path", "lines"),
+    [
+        ("pkg/a_test.go", ["func TestA(t *testing.T) {", "}"]),
+        ("src/test/java/ATest.java", ["    @Test", "    void a() {}"]),
+        ("t/a.bats", ['@test "a" {', "}"]),
+        ("crates/a/tests/x.rs", ["#[rstest]", "fn a() {}"]),
+    ],
+)
+def test_a_deleted_test_file_of_another_language_is_found(path: str, lines: list[str]) -> None:
+    assert "test cases removed" in {f.kind for f in scan(gone(path, lines))}
+
+
+def test_a_test_moved_to_another_file_is_not_lost() -> None:
+    body = ["def test_a():", "    assert f() == 1"]
+    moved = f"{diff('tests/test_old.py', body, [])}\n{diff('tests/test_new.py', [], body)}"
+    assert not scan(moved)
+
+
+@pytest.mark.parametrize(
+    ("target", "added"),
+    [
+        ("tests/helpers.py", ["def test_a():", "    assert f() == 1"]),  # not collected
+        ("tests/test_new.py", ["def test_other():", "    assert f() == 1"]),  # only a line like it
+        ("tests/test_new.py", ["def test_a():", "    pass"]),  # the assertion did not come along
+    ],
+)
+def test_a_test_that_did_not_arrive_is_lost(target: str, added: list[str]) -> None:
+    body = ["def test_a():", "    assert f() == 1"]
+    found = scan(f"{diff('tests/test_old.py', body, [])}\n{diff(target, [], added)}")
+    assert "assertions removed" in {f.kind for f in found}
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("id: lint, args: [check]", "id: lint, args: [check, --strict]"),
+        ("id: lint, entry: tsc", "id: lint, entry: tsc --strict"),
+        ("id: lint, entry: cargo clippy", "id: lint, entry: cargo clippy -- -D warnings"),
+        ("id: lint, entry: cargo clippy --", "id: lint, entry: cargo clippy -- -D warnings"),
+    ],
+)
+def test_a_stricter_argument_passes(before: str, after: str) -> None:
+    assert not found(config(before), config(after))
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("id: lint, args: [check]", "id: lint, args: [--strict]"),
+        ("id: lint, args: [check]", "id: lint, args: [--strict, check]"),
+        ("id: lint, entry: tool --", "id: lint, entry: tool -- --strict"),
+        ("id: lint, entry: tool", "id: lint, entry: tool --strict src"),
+        ("id: lint, entry: tool", "id: lint, entry: tool -D warnings"),
+    ],
+)
+def test_an_argument_that_may_narrow_is_found(before: str, after: str) -> None:
+    assert found(config(before), config(after))
+
+
+def test_new_args_of_a_remote_hook_replace_the_ones_of_its_repo() -> None:
+    plain = remote("https://example.invalid/lint")
+    added = plain.replace("{id: lint}", "{id: lint, args: [--strict]}")
+    own = plain.replace("{id: lint}", "{id: lint, args: [-q]}")
+    assert found(plain, added)
+    assert not found(own, plain.replace("{id: lint}", "{id: lint, args: [-q, --strict]}"))
 
 
 def test_control_characters_cannot_forge_an_output_line() -> None:

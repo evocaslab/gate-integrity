@@ -82,6 +82,12 @@ LONGEST_DEPENDENCY: Final = 200  # a longer text is compared whole: the pattern 
 PLAIN_VERSION: Final = re.compile(r"[a-z]{0,10}-?\d+(\.\d+){0,3}|default|system|stable|lts")
 # Languages whose `entry` is one text, not a command line.
 WHOLE_ENTRY: Final = frozenset({"pygrep", "fail"})
+# Options that can only make a check refuse more. Added at the end of a command, they are no weakening.
+STRICTER: Final = frozenset(
+    """--strict --strict-markers --strict-config --pedantic --deny-warnings --error-on-warning --error-on-warnings
+    --warnings-as-errors --max-warnings=0 -Werror""".split()  # noqa: SIM905 - a long list
+)
+DENY_WARNINGS: Final = ("-D", "warnings")
 SPECIAL: Final = re.compile(r"[\s,:\[\]{}\"'`]|^$")
 
 type Config = dict[str, object]
@@ -103,6 +109,7 @@ class HookDef:
     types_or: frozenset[str]
     exclude_types: frozenset[str]
     overrides: frozenset[str]  # the filters a remote hook sets instead of its repo
+    own_args: bool  # its `args` are all it gets; else a remote hook's repo gives some, which new ones replace
 
     def runs_at(self, stage: str) -> bool:
         """Say whether the hook runs at `stage`; an entry that names none runs at every one."""
@@ -124,6 +131,15 @@ class HookDef:
         """Say whether both entries run the same thing, whenever they do."""
         return (self.source, self.command, self.settings) == (other.source, other.command, other.settings)
 
+    def covers(self, other: HookDef) -> bool:
+        """Say whether this entry does the check of `other`: the same one, or one that only got stricter."""
+        added = self.command[len(other.command) :]
+        return (
+            (self.source, self.settings) == (other.source, other.settings)
+            and self.command[: len(other.command)] == other.command
+            and (not added or (other.own_args and _only_stricter(added, split="--" in other.command)))
+        )
+
     def selects(self, matches: Matches) -> frozenset[str]:
         """Return the files that pass the filters; raises `CannotCompareError`."""
         top_files, top_exclude, files, exclude = self.filters
@@ -135,6 +151,15 @@ class HookDef:
             if pattern not in (None, "^$"):  # an empty pattern is not "none": it leaves out every file
                 chosen -= matches.files(pattern)
         return chosen
+
+
+def _only_stricter(added: Sequence[str], *, split: bool) -> bool:
+    """Say whether the added words only make the check stricter; `split`: the command already has a `--`."""
+    words = list(added)
+    if words[-2:] == list(DENY_WARNINGS) and (split or words[:1] == ["--"]):  # `cargo clippy -- -D warnings`
+        words = words[:-2]
+        return not words or words == ["--"]
+    return not split and all(word in STRICTER for word in words)
 
 
 def _mapping(value: object) -> Config:
@@ -245,6 +270,7 @@ def hook_set(config: Config) -> dict[str, list[HookDef]]:
                     types_or=_names(item.get("types_or")),
                     exclude_types=_names(item.get("exclude_types")),
                     overrides=frozenset() if local else frozenset(k for k in FILTERS if k in item),
+                    own_args=local or "args" in item,
                 ),
             )
     return found
@@ -334,9 +360,10 @@ def _changes(old: Mapping[str, str], new: Mapping[str, str]) -> list[str]:
 def _check_findings(before: HookDef, same: Sequence[HookDef]) -> list[tuple[str, str]]:
     """Return (kind, text) when no entry in `same` runs the check of `before` (pure).
 
-    Any difference counts, a stricter one too: no reader of two command lines can tell which of them checks less.
+    Any difference counts but an appended strictness option: else no reader of two command lines can tell which of them
+    checks less.
     """
-    if any(h.same_check(before) for h in same):
+    if any(h.covers(before) for h in same):
         return []
 
     def change(values: Sequence[str], was: str) -> str:
@@ -369,7 +396,7 @@ def _entry_findings(old: Sequence[HookDef], new: Sequence[HookDef], matches: Mat
             peers = [h for h in new if h.runs_at(stage)] or [h for h in new if h.at_commit()] or list(new)
             same = [h for h in peers if h.name == before.name] or peers
             found.extend(_check_findings(before, same))
-            runs_it = [h for h in peers if h.same_check(before)] or same
+            runs_it = [h for h in peers if h.covers(before)] or same
             found.extend(("hook trigger narrowed", what) for what in _trigger_findings(before, runs_it, matches))
     return list(dict.fromkeys(found))
 

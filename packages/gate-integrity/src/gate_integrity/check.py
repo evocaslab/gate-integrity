@@ -9,13 +9,14 @@ from __future__ import annotations
 
 import re
 import tomllib
+from collections import Counter
 from collections.abc import Callable, Sequence
 from pathlib import PurePosixPath
 from typing import Final
 
 from gate_integrity.finding import Finding
 from gate_integrity.hooks import CONFIGS, MANIFEST, TIERS, hook_findings, line_findings, orphan_findings, parse_config
-from gate_integrity.repo import State, committed, ignored, messages, read_as_other_text, working_tree
+from gate_integrity.repo import State, committed, ignored, read_as_other_text, working_tree
 from gate_integrity.units import GATE_FILES
 
 SKIP_MARKERS: Final = re.compile(
@@ -43,7 +44,11 @@ SUPPRESSION: Final = re.compile(
 )
 REASON: Final = re.compile(r"\s(--|-|—)\s+\S|\sbecause\s|\sreason:")
 ASSERTION: Final = re.compile(r"\bassert\b|\bassert_\w*!?\(|\bexpect(?:\.(?:poll|soft|element))?\(|\bassert[A-Z]\w*\(")
-TEST_CASE: Final = re.compile(r"^\s*(def test_|async def test_|#\[(tokio::)?test\b|\s*(it|test)\()")
+TEST_CASE: Final = re.compile(
+    r"^\s*(def test_|async def test_|#\[(tokio::)?(test|rstest)\b|(it|test)\()"
+    # Go, JUnit, bats
+    r"|^func (Test|Fuzz|Benchmark)\w*\(|^\s*@(Test|ParameterizedTest|RepeatedTest)\b|^\s*@test\s"
+)
 TIMEOUT: Final = re.compile(r"timeout\w*\W{1,4}(\d+)", re.IGNORECASE)
 TEST_FOLDER: Final = re.compile(r"(^|/)(tests?|__tests__)/")
 IGNORED: Final = re.compile(
@@ -51,8 +56,6 @@ IGNORED: Final = re.compile(
     r"\.md$|^practices/|^docs/|scripts/quality/(test_)?check_gate_integrity\.py$|scripts/claude/guard/"
     r"|(^|/)gate_integrity/check\.py$|^packages/gate-integrity/tests/",
 )
-REASON_TRAILER: Final = re.compile(r"^Gate-change:[ \t]*\S", re.MULTILINE)
-
 # Ways a test stays green without checking anything. Anchored to the start of the line (or of the `except`), so that a
 # test which only quotes such code in a string is not a hit.
 TAUTOLOGY: Final = re.compile(
@@ -282,16 +285,15 @@ def scan(diff: str) -> list[Finding]:
 
     A hunk says how many lines it has, so a changed line is never taken for a header, whatever its text.
     """
-    findings: list[Finding] = []
+    files: list[tuple[str, list[str], list[str]]] = []
     path = old_path = ""
     added: list[str] = []
     removed: list[str] = []
     old_left = new_left = 0  # lines the current hunk still has to give
 
     def close_file() -> None:
-        if not path or IGNORED.search(path):
-            return
-        findings.extend(_file_findings(path, added, removed))
+        if path and not IGNORED.search(path):
+            files.append((path, added, removed))
 
     for raw in diff.split("\n"):  # not splitlines(): git ends a line with a line feed only
         if old_left > 0 or new_left > 0:
@@ -308,10 +310,25 @@ def scan(diff: str) -> list[Finding]:
             old_left, new_left = (int(count or 1) for count in hunk.groups())
             added.append("")  # lines of two hunks are not neighbours
     close_file()
-    return findings
+    arrived = _arrived(files)
+    return [finding for file in files for finding in _file_findings(*file, arrived)]
 
 
-def _file_findings(path: str, added: list[str], removed: list[str]) -> list[Finding]:
+def _counted(lines: list[str]) -> Counter[str]:
+    """Return the test case and assertion lines, without their indent."""
+    return Counter(line.strip() for line in lines if TEST_CASE.search(line) or ASSERTION.search(line))
+
+
+def _arrived(files: Sequence[tuple[str, list[str], list[str]]]) -> Counter[str]:
+    """Return the test lines that are new in a file whose tests run: where a test of another file may have gone."""
+    found: Counter[str] = Counter()
+    for path, added, removed in files:
+        if COLLECTED.search(path) or path.endswith((".rs", ".bats")) or "__tests__/" in path:
+            found += _counted(added) - _counted(removed)
+    return found
+
+
+def _file_findings(path: str, added: list[str], removed: list[str], arrived: Counter[str]) -> list[Finding]:
     found: list[Finding] = []
     is_gate_file = bool(GATE_FILES.search(path))
     for line in added:
@@ -327,7 +344,7 @@ def _file_findings(path: str, added: list[str], removed: list[str]) -> list[Find
             found.append(Finding(path, "suppression without a reason", line))
     if _is_test_path(path):
         found.extend(_hollow_findings(path, added))
-    found.extend(_count_findings(path, added, removed))
+    found.extend(_count_findings(path, added, removed, arrived))
     found.extend(_timeout_findings(path, added, removed))
     return found
 
@@ -350,15 +367,25 @@ def _hollow_findings(path: str, added: list[str]) -> list[Finding]:
     return found
 
 
-def _count_findings(path: str, added: list[str], removed: list[str]) -> list[Finding]:
+def _count_findings(path: str, added: list[str], removed: list[str], arrived: Counter[str]) -> list[Finding]:
+    """Flag a file that ends with fewer test cases or assertions; those that moved to another file are not lost."""
     found: list[Finding] = []
-    for label, pattern in (("assertions removed", ASSERTION), ("test cases removed", TEST_CASE)):
+    gone = _counted(removed) - _counted(added)
+    moved_test = False  # an assertion moves with a test: alone, a line like it elsewhere says nothing
+    for label, pattern in (("test cases removed", TEST_CASE), ("assertions removed", ASSERTION)):
         lost = sum(bool(pattern.search(x)) for x in removed) - sum(bool(pattern.search(x)) for x in added)
         # Rust keeps unit tests beside the code, so a lost test case counts in any `.rs` file.
         inline = pattern is TEST_CASE and path.endswith(".rs")
-        if lost > 0 and (inline or _is_test_path(path)):
+        if lost <= 0 or not (inline or _is_test_path(path)):
+            continue
+        if pattern is TEST_CASE or moved_test:
+            moved = Counter({line: n for line, n in (gone & arrived).items() if pattern.search(line)})
+            arrived -= moved
+            moved_test = moved_test or bool(moved)
+            lost -= moved.total()
+        if lost > 0:
             found.append(Finding(path, label, f"net {lost} fewer"))
-    return found
+    return sorted(found, key=lambda finding: finding.kind)  # assertions first
 
 
 def _timeout_findings(path: str, added: list[str], removed: list[str]) -> list[Finding]:
@@ -371,9 +398,4 @@ def _timeout_findings(path: str, added: list[str], removed: list[str]) -> list[F
 
 
 def _is_test_path(path: str) -> bool:
-    return bool(re.search(r"(^|/)(tests?|__tests__)/|test_\w+\.py$|_test\.\w+$|\.(test|spec)\.\w+$", path))
-
-
-def recorded_reason(base: str, head: str = "HEAD") -> bool:
-    """Whether a commit in ``base..head`` carries a ``Gate-change:`` line."""
-    return bool(REASON_TRAILER.search(messages(base, head)))
+    return bool(re.search(r"(^|/)(tests?|__tests__)/|test_\w+\.py$|_test\.\w+$|\.(test|spec)\.\w+$|\.bats$", path))

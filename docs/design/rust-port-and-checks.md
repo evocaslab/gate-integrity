@@ -68,13 +68,13 @@ The port replaces the Python command only when it does what the command does now
 
 Read from `check.py` on 2026-12-23:
 
-- A deleted test file gives no finding: with `+++ /dev/null` the removed lines are never judged.
+- A deleted test file gives no finding: with `+++ /dev/null` the removed lines are never judged. (Closed since.)
 - New files that git does not track yet are not scanned in the working-tree mode.
 - The diff is taken without `--no-ext-diff`, so a configured external diff tool can change what is read.
 - Lines are judged alone (`-U0`): a construct split over changed and unchanged lines is missed.
 - The list of ignored paths is written into the code and fits one repository layout. It should be a default that the
   checked repo cannot widen without a finding.
-- One `Gate-change:` line anywhere in the range accepts every finding in it.
+- One `Gate-change:` line anywhere in the range accepts every finding in it. (Since 2027-01-02 a line may name a file.)
 
 ## New checks, after parity
 
