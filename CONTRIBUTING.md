@@ -31,7 +31,7 @@ it is the maintainer's step.
 - Keep a change small and add a test for changed behavior.
 - Fix what a check reports. A suppression needs a rule code and a reason on the same line.
 - Do not weaken the gate: no removed hooks, skipped tests or dropped assertions. If one is really needed, say why in
-  a `Gate-change: <reason>` line of the commit message (`just q-integrity` checks this).
+  a `Gate-change: <path>: <reason>` line of the commit message (`just q-integrity` checks this).
 - Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `chore:`).
 - Add a user-visible change to [CHANGELOG.md](CHANGELOG.md).
 - Never commit a secret.

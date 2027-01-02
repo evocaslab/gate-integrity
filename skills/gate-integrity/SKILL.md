@@ -17,8 +17,8 @@ gate-integrity --json                 # merge base with origin/main against the 
 gate-integrity <base> --head <ref>    # between two refs
 ```
 
-`--json` prints `base`, `head`, `findings` (`path`, `kind`, `line`) and `reason_recorded`. Exit 0: nothing weakened, or
-a reason is recorded. Exit 1: findings without a reason.
+`--json` prints `base`, `head`, `findings` (`path`, `kind`, `line`), `reason_recorded` and `reasons` (`reason`,
+`covers`: positions in `findings`). Exit 0: nothing weakened, or every finding has a reason. Exit 1: one has none.
 Exit 2: a wrong argument, a base that is not a ref of the repo, no `origin/main` to compare with, or
 the command itself failed (then there is no JSON). A `cannot tell` finding names what it does not follow (shell around a
 check, another shell of a workflow step, a folder put before `PATH`): read that line.
@@ -29,7 +29,8 @@ results; the exit code is the same.
 
 1. Undo the weakening: restore the hook, the test or the assertion, or fix what the suppression hides.
 2. Only if the weakening is really needed, say why in a commit message line `Gate-change: <reason>`, and tell the user
-   which findings that line accepts. One line accepts every finding in the range.
+   which findings that line accepts. One line accepts every finding in the range; `Gate-change: <path>: <reason>`
+   accepts those of that file only, which is the better form. `none`, `n/a` or `not needed` accept nothing.
 3. Never rewrite a marker, move it to an ignored path or edit the checker to get a pass.
 
 ## What it does not see

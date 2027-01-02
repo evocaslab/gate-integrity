@@ -1,8 +1,8 @@
 """`gate-integrity [BASE]`: report gate-weakening changes of the repo in the current folder.
 
-Exit 1 and one line per finding unless a commit in BASE..HEAD (or BASE..REF) carries a `Gate-change: <reason>` line:
-someone recorded why. Every finding is printed, covered or not. Exit 2: git cannot read BASE or REF, or the command
-itself failed: no verdict.
+Exit 1 and one line per finding unless the commits in BASE..HEAD (or BASE..REF) carry `Gate-change: <reason>` lines that
+cover each of them: someone recorded why. Every finding is printed, covered or not, and then what each reason covers.
+Exit 2: git cannot read BASE or REF, or the command itself failed: no verdict.
 """
 
 import json
@@ -16,8 +16,9 @@ from typing import Annotated
 import typer
 
 from gate_integrity import __version__, records
-from gate_integrity.check import attribute_findings, compare_hooks, path_findings, recorded_reason, scan
+from gate_integrity.check import attribute_findings, compare_hooks, path_findings, scan
 from gate_integrity.finding import Finding, encodable, printable
+from gate_integrity.reasons import Reason, read_reasons
 from gate_integrity.repo import (
     GitError,
     changed_paths,
@@ -25,6 +26,7 @@ from gate_integrity.repo import (
     diff_text,
     is_ref,
     merge_base,
+    messages,
     root_folder,
     working_tree,
 )
@@ -42,11 +44,22 @@ class Format(StrEnum):
 
 @dataclass(frozen=True)
 class Verdict:
-    """What a run found between `ref` and the head, and whether a commit records why."""
+    """What a run found between `ref` and the head, and what the commits record about it."""
 
     ref: str
     findings: list[Finding]
-    recorded: bool
+    reasons: list[Reason]
+    refused: list[str]  # `Gate-change:` lines that give no reason
+
+    @property
+    def covered(self) -> frozenset[int]:
+        """The findings that a reason covers, by position."""
+        return frozenset(n for reason in self.reasons for n in reason.covers)
+
+    @property
+    def recorded(self) -> bool:
+        """Whether there are findings and a commit records why for each of them."""
+        return bool(self.findings) and len(self.covered) == len(self.findings)
 
 
 def _show_version(*, value: bool) -> None:
@@ -77,7 +90,10 @@ def _judge(base: str, head: str, *, hooks_only: bool, clash: bool) -> Verdict:
             raise typer.BadParameter(message, param_hint=name)
     ref = base or merge_base(head or "HEAD")
     findings = _findings(ref, head, hooks_only=hooks_only)
-    return Verdict(ref, findings, bool(findings) and recorded_reason(ref, head or "HEAD"))
+    if not findings:
+        return Verdict(ref, findings, [], [])
+    paths = committed(ref).names | (committed(head) if head else working_tree()).names
+    return Verdict(ref, findings, *read_reasons(messages(ref, head or "HEAD"), findings, paths))
 
 
 def _subject() -> str:
@@ -92,6 +108,10 @@ def _subject() -> str:
 def _text(verdict: Verdict, head: str) -> None:
     for finding in verdict.findings:
         typer.echo(finding.render())
+    for reason in verdict.reasons:
+        typer.echo(f"Gate-change: {printable(reason.text)}" + ("" if reason.covers else " (covers no finding)"))
+        for n in reason.covers:
+            typer.echo(f"  covers {verdict.findings[n].render()}")
     if verdict.recorded:
         compared = f"{verdict.ref}..{head or 'HEAD'}"
         typer.echo(f"{len(verdict.findings)} finding(s), reason recorded by a Gate-change: line in {compared}")
@@ -99,9 +119,20 @@ def _text(verdict: Verdict, head: str) -> None:
         typer.echo("gate integrity: no weakened gate in the diff")
 
 
+def _explain(verdict: Verdict) -> None:
+    """Say on stderr why the run fails and how to get past it."""
+    for line in verdict.refused:
+        typer.echo(f"This line gives no reason: Gate-change: {printable(line)}", err=True)
+    if verdict.reasons:
+        for n, finding in enumerate(verdict.findings):
+            if n not in verdict.covered:
+                typer.echo(f"Not covered by a reason: {finding.render()}", err=True)
+    typer.echo("Fix them, or record why in a commit message line: Gate-change: <reason>", err=True)
+
+
 def _records(verdict: Verdict, head: str, *, hooks_only: bool) -> None:
     compared = f"{verdict.ref}..{head or 'the working tree'}" + (" (hook set only)" if hooks_only else "")
-    for line in records.verdict(_subject(), verdict.findings, recorded=verdict.recorded, compared=compared):
+    for line in records.verdict(_subject(), verdict.findings, covered=verdict.covered, compared=compared):
         typer.echo(line)
 
 
@@ -133,7 +164,13 @@ def run(  # noqa: PLR0913 - typer: one parameter per command-line option
         raise typer.Exit(2) from error
     if as_json:
         rows = [asdict(Finding(encodable(f.path), f.kind, encodable(f.line))) for f in verdict.findings]
-        report = {"base": verdict.ref, "head": head, "findings": rows, "reason_recorded": verdict.recorded}
+        report = {
+            "base": verdict.ref,
+            "head": head,
+            "findings": rows,
+            "reason_recorded": verdict.recorded,
+            "reasons": [{"reason": encodable(r.text), "covers": r.covers} for r in verdict.reasons],
+        }
         typer.echo(json.dumps(report))
     elif as_records:
         _records(verdict, head, hooks_only=hooks_only)
@@ -141,7 +178,7 @@ def run(  # noqa: PLR0913 - typer: one parameter per command-line option
         _text(verdict, head)
     if verdict.findings and not verdict.recorded:
         if not as_json:
-            typer.echo("Fix them, or record why in a commit message line: Gate-change: <reason>", err=True)
+            _explain(verdict)
         raise typer.Exit(1)
 
 

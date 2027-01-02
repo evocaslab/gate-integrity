@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Sequence
+from collections.abc import Set as AbstractSet
 from typing import Final
 
 from gate_integrity import __version__
@@ -29,7 +30,7 @@ def _record(subject: str, outcome: str, evidence: str, *, path: str = "", confid
     return json.dumps(fields)
 
 
-def verdict(subject: str, findings: Sequence[Finding], *, recorded: bool, compared: str) -> list[str]:
+def verdict(subject: str, findings: Sequence[Finding], *, covered: AbstractSet[int], compared: str) -> list[str]:
     """Return one `pass` for no findings, else one record per finding.
 
     A finding with a recorded reason is a `warn`: it does not refuse the change. Without one it is a `fail`, or
@@ -37,15 +38,15 @@ def verdict(subject: str, findings: Sequence[Finding], *, recorded: bool, compar
     """
     if not findings:
         return [_record(subject, "pass", f"no weakened gate in {compared}")]
-    note = " (reason recorded by a Gate-change: line)" if recorded else ""
+    note = " (reason recorded by a Gate-change: line)"
     return [
         _record(
             subject,
-            "warn" if recorded else "unknown" if finding.kind == "cannot tell" else "fail",
-            f"{finding.kind}: {finding.line.strip()[:100]}{note}",
+            "warn" if n in covered else "unknown" if finding.kind == "cannot tell" else "fail",
+            f"{finding.kind}: {finding.line.strip()[:100]}{note if n in covered else ''}",
             path=finding.path,
         )
-        for finding in findings
+        for n, finding in enumerate(findings)
     ]
 
 

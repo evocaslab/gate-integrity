@@ -9,12 +9,12 @@ from typing import Final
 
 # Programs that check something, whatever their arguments; and those whose first argument says what they do.
 CHECKERS: Final = frozenset(
-    """actionlint ansible-lint basedpyright bats biome black buf ctest cspell detekt deptry djlint eslint flake8
+    """actionlint ansible-lint bandit basedpyright bats biome black buf ctest cspell detekt deptry djlint eslint flake8
     gitleaks
     gate-integrity golangci-lint hadolint htmlhint isort jest karma ktlint lychee markdownlint markdownlint-cli2 mocha
-    mypy needs nox ommascan oxlint phpstan phpunit playwright pre-commit prek prettier public-ready pylint pyrefly
-    pyright pytest reuse rspec rubocop ruff semgrep shellcheck shfmt sqlfluff staticcheck stylelint taplo tierline tox
-    trivy trufflehog tsc ty typos unittest vitest vue-tsc vulture yamllint
+    mypy needs nox ommascan oxlint phpstan phpunit pip-audit playwright pre-commit prek prettier public-ready pylint
+    pyrefly pyright pytest reuse rspec rubocop ruff semgrep shellcheck shfmt sqlfluff staticcheck stylelint taplo
+    tierline tox trivy trufflehog tsc ty typos unittest vitest vue-tsc vulture yamllint
     zizmor""".split()  # noqa: SIM905 - a long list
 )
 SUBCOMMANDS: Final[dict[str, frozenset[str]]] = {

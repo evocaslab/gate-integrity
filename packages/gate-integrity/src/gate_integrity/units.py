@@ -364,8 +364,10 @@ class Tree:
                 if program in {"npm", "task"}:
                     break  # the rest are arguments
             return
-        if "/" in program and ((unit := self._script(program)) is not None or GATE_FILES.search(program)):
-            name = PurePosixPath(program).name
+        name = PurePosixPath(program).name
+        python = name.endswith(".py") and CHECK_NAME.search(name) is not None
+        if python or ("/" in program and (self._script(program) is not None or GATE_FILES.search(program))):
+            unit = self._script(program)
             named = GATE_FILES.search(program) is not None or CHECK_NAME.search(name) is not None
             yield from self._started(path, name, unit, conditions, active, named=named)
             return

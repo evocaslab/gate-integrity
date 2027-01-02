@@ -258,6 +258,23 @@ def test_only_a_reason_on_its_own_line_counts(tmp_path: Path, message: str, code
     assert done == code, output
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "python scripts/quality/check_links.py",
+        "uv run scripts/quality/check_links.py",
+        "python check.py",
+        "pip-audit",
+        "bandit -r src",
+    ],
+)
+def test_a_removed_check_of_the_repo_is_found(tmp_path: Path, command: str) -> None:
+    before = {CI: workflow(f"      - run: {command}\n"), "scripts/quality/check_links.py": "", "check.py": ""}
+    code, output = compare(tmp_path, before, before | {CI: workflow("      - run: echo\n")})
+    assert code == 1, output
+    assert "check no longer counts" in output
+
+
 NIGHTLY = ".github/workflows/nightly.yml"
 LINT = workflow("      - run: ruff check\n")
 CHECK = "check: lint test\nlint:\n    ruff check\ntest:\n    cargo test\n"
